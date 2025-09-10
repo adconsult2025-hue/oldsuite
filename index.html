@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CERtoUSER • Suite</title>
+  <style>
+    html,body{height:100%;margin:0;background:#0b1712;color:#e6f2ec;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;}
+    .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#0f1f18;border-bottom:1px solid #1c3b2d}
+    .wrap{padding:22px}
+    .card{background:#0f1f18;border:1px solid #1c3b2d;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.35);margin-top:18px}
+    input{width:100%;padding:10px;border-radius:10px;border:1px solid #1c3b2d;background:#0b1a14;color:#e6f2ec;margin-bottom:10px}
+    button{appearance:none;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:#1e8a5a;color:#e9fff5}
+    button:hover{filter:brightness(1.05)}
+    .err{color:#ffb0b0;margin-top:8px;min-height:20px}
+    .badge{padding:4px 8px;border-radius:999px;background:#123224;border:1px solid #1c3b2d;font-size:12px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    a.btn{text-decoration:none}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+  <div class="top">
+    <div><strong>Suite CERtoUSER</strong> <span class="badge" id="who">offline</span></div>
+    <div class="row">
+      <a class="btn" href="/users.html"><button id="btnUsers" style="display:none">Gestione Utenti</button></a>
+      <a class="btn" href="/admin.html"><button id="btnAdmin" style="display:none">SuperAdmin</button></a>
+      <button id="btnLogout" style="display:none">Logout</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div id="loginCard" class="card">
+      <h2>Accedi</h2>
+      <input id="email" type="email" placeholder="Email" autocomplete="username" />
+      <input id="pwd" type="password" placeholder="Password" autocomplete="current-password" />
+      <div class="row">
+        <button id="btnLogin">Entra</button>
+        <button id="btnReset">Reset password</button>
+      </div>
+      <div id="err" class="err"></div>
+      <p style="opacity:.8;font-size:12px;margin-top:6px">Accesso gestito da Google Identity Platform (email/password). Utenti creati dall'amministratore.</p>
+    </div>
+
+    <div id="appCard" class="card" style="display:none">
+      <h2>Dashboard</h2>
+      <p>Accesso eseguito. <span id="verifHint"></span></p>
+      <div class="row">
+        <button id="btnSendVerify" style="display:none">Invia email di verifica</button>
+        <button id="btnRefresh" style="display:none">Rileggi stato</button>
+      </div>
+      <p style="opacity:.8;font-size:12px;margin-top:10px">Suggerimento: se la mail non arriva, controlla nello spam o fai "Rileggi stato" dopo la verifica.</p>
+    </div>
+  </div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyAW_D2xRfKKHfXkeuZbuyrp-lbyi8O4V0I",
+    authDomain: "certouser-suite.firebaseapp.com",
+    projectId: "certouser-suite"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+
+  const WHO = document.getElementById('who');
+  const loginCard = document.getElementById('loginCard');
+  const appCard = document.getElementById('appCard');
+  const btnLogout = document.getElementById('btnLogout');
+  const btnAdmin = document.getElementById('btnAdmin');
+  const btnUsers = document.getElementById('btnUsers');
+  const err = document.getElementById('err');
+  const verifHint = document.getElementById('verifHint');
+  const btnSendVerify = document.getElementById('btnSendVerify');
+  const btnRefresh = document.getElementById('btnRefresh');
+
+  function showLogged(user){
+    WHO.textContent = user.email + (user.emailVerified ? ' • verified' : ' • not verified');
+    loginCard.style.display = 'none';
+    appCard.style.display = 'block';
+    btnLogout.style.display = 'inline-block';
+    if ((user.email || '').toLowerCase() === 'adconsult2025@gmail.com') {
+      btnAdmin.style.display = 'inline-block';
+      btnUsers.style.display = 'inline-block';
+    }
+    if (user.emailVerified) {
+      verifHint.textContent = 'Email verificata ✅';
+      btnSendVerify.style.display = 'none';
+      btnRefresh.style.display = 'none';
+    } else {
+      verifHint.textContent = 'Email NON verificata ❌ — completa la verifica email.';
+      btnSendVerify.style.display = 'inline-block';
+      btnRefresh.style.display = 'inline-block';
+    }
+  }
+  function showLoggedOut(){
+    WHO.textContent = 'offline';
+    loginCard.style.display = 'block';
+    appCard.style.display = 'none';
+    btnLogout.style.display = 'none';
+    btnAdmin.style.display = 'none';
+    btnUsers.style.display = 'none';
+  }
+
+  auth.onAuthStateChanged(user => { if (user) showLogged(user); else showLoggedOut(); });
+
+  document.getElementById('btnLogin').onclick = async () => {
+    const email = document.getElementById('email').value.trim();
+    const pwd = document.getElementById('pwd').value;
+    err.textContent='';
+    try{ await auth.signInWithEmailAndPassword(email, pwd); }
+    catch(e){ console.error(e); err.textContent = e?.message || 'Errore di accesso'; }
+  };
+  btnLogout.onclick = async () => { await auth.signOut(); };
+
+  document.getElementById('btnReset').onclick = async () => {
+    const email = document.getElementById('email').value.trim();
+    if (!email) { err.textContent='Inserisci la tua email e poi premi Reset password'; return; }
+    try{ await auth.sendPasswordResetEmail(email); err.style.color='#b2ffcf'; err.textContent='Email di reset inviata (se esiste un account per questa email).'; }
+    catch(e){ err.style.color='#ffb0b0'; err.textContent = e?.message || 'Errore invio reset'; }
+  };
+
+  btnSendVerify.onclick = async () => {
+    const user = auth.currentUser; if (!user) return;
+    try{ await user.sendEmailVerification(); verifHint.textContent = 'Email di verifica inviata. Controlla la casella di posta.'; }
+    catch(e){ console.error(e); verifHint.textContent = 'Errore invio verifica: ' + (e?.message || ''); }
+  };
+  btnRefresh.onclick = async () => { const user = auth.currentUser; if (!user) return; await user.reload(); showLogged(auth.currentUser); };
+</script>
+</body>
+</html>

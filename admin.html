@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CERtoUSER • SuperAdmin</title>
+  <style>
+    html,body{height:100%;margin:0;background:#0b1712;color:#e6f2ec;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;}
+    .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#0f1f18;border-bottom:1px solid #1c3b2d}
+    .wrap{padding:22px}
+    .card{background:#0f1f18;border:1px solid #1c3b2d;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.35);margin-top:18px}
+    .badge{padding:4px 8px;border-radius:999px;background:#123224;border:1px solid #1c3b2d;font-size:12px}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+  <div class="top">
+    <div><strong>SuperAdmin</strong> <span class="badge" id="who">offline</span></div>
+    <div><a href="/" style="text-decoration:none"><button>↩︎ Torna alla suite</button></a></div>
+  </div>
+  <div class="wrap">
+    <div id="gate" class="card">Verifica permessi in corso…</div>
+    <div id="app" class="card" style="display:none">
+      <h2>Console SuperAdmin</h2>
+      <p>Accesso consentito solo a <code>adconsult2025@gmail.com</code>.</p>
+      <p style="opacity:.8">Placeholder sicuro. Le operazioni amministrative sono sulla pagina "Gestione Utenti".</p>
+    </div>
+  </div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyAW_D2xRfKKHfXkeuZbuyrp-lbyi8O4V0I",
+    authDomain: "certouser-suite.firebaseapp.com",
+    projectId: "certouser-suite"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+
+  const gate = document.getElementById('gate');
+  const app = document.getElementById('app');
+  const who = document.getElementById('who');
+
+  function deny(){ gate.textContent='Accesso riservato'; app.style.display='none'; }
+  function allow(u){ gate.style.display='none'; app.style.display='block'; who.textContent = u.email; }
+
+  firebase.auth().onAuthStateChanged(async (u) => {
+    if (!u){ location.href = '/'; return; }
+    who.textContent = u.email || 'sconosciuto';
+    if ((u.email||'').toLowerCase() !== 'adconsult2025@gmail.com'){ deny(); setTimeout(()=>location.href='/', 1200); return; }
+    allow(u);
+  });
+</script>
+</body>
+</html>

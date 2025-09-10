@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CERtoUSER • Gestione Utenti</title>
+  <style>
+    html,body{height:100%;margin:0;background:#0b1712;color:#e6f2ec;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;}
+    .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#0f1f18;border-bottom:1px solid #1c3b2d}
+    .wrap{padding:22px;max-width:1000px;margin:0 auto}
+    .card{background:#0f1f18;border:1px solid #1c3b2d;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.35);margin-top:18px}
+    input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #1c3b2d;background:#0b1a14;color:#e6f2ec;margin-bottom:10px}
+    button{appearance:none;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:#1e8a5a;color:#e9fff5}
+    button:hover{filter:brightness(1.05)}
+    .row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .list{margin-top:10px}
+    .item{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #1c3b2d;padding:10px 0}
+    .muted{opacity:.8;font-size:12px}
+    .badge{padding:3px 6px;border-radius:999px;background:#123224;border:1px solid #1c3b2d;font-size:12px}
+    .danger{background:#b23a3a !important}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+  <div class="top">
+    <div><strong>Gestione Utenti</strong> <span class="badge" id="who">offline</span></div>
+    <div><a href="/" style="text-decoration:none"><button>↩︎ Torna alla suite</button></a></div>
+  </div>
+
+  <div class="wrap">
+    <div class="card" id="gate">Verifica permessi in corso…</div>
+
+    <div class="card" id="app" style="display:none">
+      <h2>Crea/Aggiorna utente</h2>
+      <div class="row">
+        <div><label>Email</label><input id="u_email" type="email" placeholder="email@dominio" /></div>
+        <div><label>Password (temporanea o nuova)</label><input id="u_pwd" type="text" placeholder="Es. CertoUser#2025!" /></div>
+      </div>
+      <div class="row3">
+        <div>
+          <label>Ruolo</label>
+          <select id="u_role">
+            <option value="viewer">viewer</option>
+            <option value="editor">editor</option>
+            <option value="manager">manager</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+        <div><label>Territori (virgola)</label><input id="u_territories" type="text" placeholder="es. nord,centro" /></div>
+        <div><label>CER IDs (virgola)</label><input id="u_cers" type="text" placeholder="es. CER001,CER002" /></div>
+      </div>
+      <div class="row3">
+        <button id="btnUpsert">Crea/Aggiorna</button>
+        <button id="btnReset">Invia reset password</button>
+        <button id="btnDisable" class="danger">Disabilita utente</button>
+      </div>
+      <div class="muted" id="msg"></div>
+    </div>
+
+    <div class="card" id="listCard" style="display:none">
+      <h2>Utenti</h2>
+      <div class="row">
+        <input id="q" placeholder="Cerca email…" />
+        <button id="btnSearch">Cerca / Lista</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyAW_D2xRfKKHfXkeuZbuyrp-lbyi8O4V0I",
+    authDomain: "certouser-suite.firebaseapp.com",
+    projectId: "certouser-suite"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+
+  const who = document.getElementById('who');
+  const gate = document.getElementById('gate');
+  const app = document.getElementById('app');
+  const listCard = document.getElementById('listCard');
+  const msg = document.getElementById('msg');
+
+  function allowed(email){
+    return (email||'').toLowerCase() === 'adconsult2025@gmail.com';
+  }
+
+  firebase.auth().onAuthStateChanged(async (u) => {
+    if (!u){ location.href = '/'; return; }
+    who.textContent = u.email || 'sconosciuto';
+
+    if (!allowed(u.email)){
+      gate.textContent = 'Accesso riservato all\'amministratore.';
+      return;
+    }
+    gate.style.display='none';
+    app.style.display='block';
+    listCard.style.display='block';
+  });
+
+  async function callAdmin(action, payload){
+    const u = firebase.auth().currentUser;
+    const idToken = await u.getIdToken();
+    const res = await fetch('/.netlify/functions/identity_admin?action=' + action, {
+      method:'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify(payload||{})
+    });
+    const txt = await res.text(); let data;
+    try{ data = JSON.parse(txt); }catch{ data = { ok:false, error:'Risposta non valida', raw:txt }; }
+    if (!res.ok || !data.ok){ throw new Error(data.error || 'Errore'); }
+    return data;
+  }
+
+  document.getElementById('btnUpsert').onclick = async () => {
+    msg.textContent=''; 
+    try{
+      const payload = {
+        email: document.getElementById('u_email').value.trim(),
+        password: document.getElementById('u_pwd').value.trim() || null,
+        role: document.getElementById('u_role').value,
+        territories: document.getElementById('u_territories').value.trim(),
+        cers: document.getElementById('u_cers').value.trim()
+      };
+      const data = await callAdmin('upsert', payload);
+      msg.textContent = 'OK: ' + data.message;
+    }catch(e){
+      msg.textContent = e.message || 'Errore';
+    }
+  };
+
+  document.getElementById('btnReset').onclick = async () => {
+    msg.textContent='';
+    try{
+      const email = document.getElementById('u_email').value.trim();
+      await callAdmin('sendReset', { email });
+      msg.textContent = 'Reset inviato: ' + email;
+    }catch(e){ msg.textContent = e.message||'Errore'; }
+  };
+
+  document.getElementById('btnDisable').onclick = async () => {
+    msg.textContent='';
+    try{
+      const email = document.getElementById('u_email').value.trim();
+      await callAdmin('disable', { email, disabled: true });
+      msg.textContent = 'Utente disabilitato: ' + email;
+    }catch(e){ msg.textContent = e.message||'Errore'; }
+  };
+
+  document.getElementById('btnSearch').onclick = async () => {
+    const q = document.getElementById('q').value.trim();
+    const list = document.getElementById('list'); list.innerHTML='carico…';
+    try{
+      const data = await callAdmin('list', { query: q });
+      const users = data.users || [];
+      list.innerHTML = users.map(u => {
+        const ca = u.customAttributes || '{}';
+        return '<div class="item"><div>'+
+          '<div><strong>'+ (u.email||'(senza email)') +'</strong> '+ (u.disabled?' <span class="badge">DISABLED</span>':'') + '</div>'+
+          '<div class="muted">localId: '+u.localId+' • claims: '+ca+'</div>'+
+        '</div><div class="muted">'+ (u.emailVerified?'verificato':'non verificato') +'</div></div>';
+      }).join('');
+    }catch(e){ list.innerHTML = 'Errore: ' + (e.message||''); }
+  };
+</script>
+</body>
+</html>
