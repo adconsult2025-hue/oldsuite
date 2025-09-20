@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM Clienti CERtoUSER</title>
+  <link rel="stylesheet" href="./crm.css">
+</head>
+<body>
+  <div class="crm-shell">
+    <header class="page-header">
+      <h1>CRM Clienti</h1>
+      <p class="subtitle">Gestione anagrafiche clienti e documentazione obbligatoria.</p>
+    </header>
+    <main class="crm-layout">
+      <section class="stack">
+        <div class="card">
+          <div class="card-header">
+            <h2>Nuovo cliente</h2>
+          </div>
+          <form id="newClientForm" autocomplete="off">
+            <div class="form-row">
+              <label for="clienteTipo">Tipologia cliente</label>
+              <select id="clienteTipo" name="tipo" required>
+                <option value="privato">Cliente Privato</option>
+                <option value="piva">Cliente Partita IVA</option>
+              </select>
+            </div>
+            <div data-dynamic-fields></div>
+            <div class="form-row actions">
+              <button type="submit" class="btn primary">Crea cliente</button>
+              <button type="reset" class="btn secondary">Reset</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Lista clienti</h2>
+            <p class="card-subtitle">Seleziona un cliente per aprire la scheda dettagli.</p>
+          </div>
+          <div class="table-wrapper">
+            <table id="clientTable">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Tipologia</th>
+                  <th>Email</th>
+                  <th>Telefono</th>
+                  <th>Stato allegati</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div class="empty" data-empty-list>Nessun cliente presente. Aggiungi un cliente per iniziare.</div>
+          </div>
+        </div>
+      </section>
+      <section class="card client-card" id="clientCard">
+        <div data-empty>Nessun cliente selezionato.</div>
+        <div data-card-content class="hidden">
+          <div class="card-header">
+            <div>
+              <h2 data-client-title></h2>
+              <p class="card-subtitle"><span class="badge" data-client-type></span></p>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn danger" id="btnDeleteClient">Elimina</button>
+              <button type="button" class="btn secondary" id="btnEditClient">Modifica</button>
+              <button type="submit" form="clientDetailsForm" class="btn primary" id="btnSaveClient" disabled>Salva</button>
+            </div>
+          </div>
+          <div class="card-meta">
+            <span>Creazione: <strong data-client-created></strong></span>
+            <span>Ultimo aggiornamento: <strong data-client-updated></strong></span>
+            <span class="status-badge">Stato allegati:
+              <span class="traffic-light" data-card-attachments-status aria-label="Stato allegati"></span>
+            </span>
+          </div>
+          <div class="tab-bar">
+            <button type="button" class="tab-btn active" data-tab="details">Dettagli</button>
+            <button type="button" class="tab-btn" data-tab="attachments">Allegati</button>
+          </div>
+          <div class="tab-panel active" data-panel="details">
+            <form id="clientDetailsForm" autocomplete="off"></form>
+          </div>
+          <div class="tab-panel" data-panel="attachments">
+            <div class="attachments-header">
+              <h3>Documenti obbligatori</h3>
+              <p>Carica i documenti richiesti per completare la pratica cliente.</p>
+            </div>
+            <div class="attachments" data-attachments></div>
+          </div>
+          <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="./crm.js" defer></script>
+</body>
+</html>
