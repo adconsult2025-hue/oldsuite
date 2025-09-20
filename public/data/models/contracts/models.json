@@ -1,0 +1,21 @@
+﻿{
+  "updated_at": "2025-09-20",
+  "models": [
+    {
+      "id": "contratto_servizi_certouser_v1",
+      "name": "Contratto Servizi CERTOUSER v1.0",
+      "version": "1.0",
+      "category": "contratti",
+      "visibility_roles": ["SuperAdmin", "Admin"],
+      "files": {
+        "html": "/assets/templates/contratti/Contratto_Servizi_CERtoUSER_template_v1.html"
+      },
+      "mapping": {
+        "CER_DENOMINAZIONE": {"path": "cer.denominazione", "default": "CER [Denominazione]"},
+        "QS_15_FLAG": {"path": "policy.qs_15", "default": "QS 15%"},
+        "PROD_MAX55": {"path": "policy.producer_max", "default": "Produttori ≤55%"},
+        "PROSUMER_MAX50": {"path": "policy.prosumer_max", "default": "Prosumer ≤50%"}
+      }
+    }
+  ]
+}

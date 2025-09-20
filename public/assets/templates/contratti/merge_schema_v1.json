@@ -1,0 +1,39 @@
+{
+  "FORNITORE": {
+    "sede": "string",
+    "piva": "string",
+    "pec": "email",
+    "legale_rappresentante": "string"
+  },
+  "CER": {
+    "ragione_sociale": "string",
+    "sede": "string",
+    "cf": "string",
+    "pec": "email",
+    "iban": "string",
+    "cabina_primaria": "string",
+    "legale_rappresentante": "string",
+    "referente": {
+      "nome": "string",
+      "cognome": "string",
+      "email": "email"
+    }
+  },
+  "TRADER": {
+    "ragione_sociale": "string"
+  },
+  "CONTRATTO": {
+    "decorrenza": "date",
+    "pagamenti": "string"
+  },
+  "ECONOMIA": {
+    "qs_percentuale": "number",
+    "cadenza": "string",
+    "pagamento": "string",
+    "sconto_in_fattura": "string"
+  },
+  "RIPARTI": {
+    "max_produttore": "number",
+    "max_prosumer": "number"
+  }
+}

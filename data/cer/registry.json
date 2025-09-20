@@ -1,0 +1,19 @@
+﻿{
+  "updated_at": "2025-09-20",
+  "cer_list": [
+    {
+      "id": "cer_terracina",
+      "denominazione": "CER Terracina ETS",
+      "cf_piva": "IT01234567890",
+      "pec": "cer.terracina@pec.it",
+      "sede": "Via Roma 1, 04019 Terracina (LT)"
+    },
+    {
+      "id": "cer_latina",
+      "denominazione": "CER Latina APS",
+      "cf_piva": "IT09876543210",
+      "pec": "cer.latina@pec.it",
+      "sede": "Piazza Libertà 10, 04100 Latina (LT)"
+    }
+  ]
+}

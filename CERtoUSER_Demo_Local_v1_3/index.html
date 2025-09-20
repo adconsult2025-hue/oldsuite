@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CERtoUSER — Demo Locale v1.3</title>
+  <link rel="icon" href="assets/logo.svg" />
+  <link rel="stylesheet" href="assets/styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+
+  <!-- Netlify Identity Widget -->
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+
+  <!-- GoTrue (Netlify Identity core) -->
+  <script src="https://cdn.jsdelivr.net/npm/gotrue-js@2.4.4/dist/gotrue.min.js"></script>
+
+<style id="kpi-toggle-style">
+  /* Hide KPIs everywhere by default */
+  .kpi, [class*="kpi-"] { display: none !important; }
+  /* Show when toggled */
+  body.show-counters .kpi { display: grid !important; }
+  body.show-counters [class*="kpi-"] { display: initial !important; }
+</style>
+
+</head><div id="authGate" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1000px 700px at 30% 20%, rgba(15,25,20,.95), rgba(6,10,8,.98));backdrop-filter: blur(2px);">
+    <div style="max-width:520px;padding:24px;border-radius:18px;border:1px solid #1b3a2b;background:linear-gradient(180deg, rgba(18,28,23,.9), rgba(10,16,13,.9));box-shadow:0 20px 40px rgba(0,0,0,.45)">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <img src="assets/logo.svg" style="width:32px;height:32px" alt="logo"/>
+        <h2 style="font:600 18px system-ui">CERtoUSER — Accesso</h2>
+      </div>
+      <p style="opacity:.85;margin:0 0 12px 0">Accedi per usare CRM e CER.</p>
+      <form id="authLogin">
+        <label style="display:block;font:500 12px system-ui;opacity:.85;margin:6px 0 4px">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required style="width:100%;padding:.6rem .75rem;border-radius:12px;border:1px solid #1b3a2b;background:#0b1511;color:#eaf7ef;outline:none"/>
+        <label style="display:block;font:500 12px system-ui;opacity:.85;margin:10px 0 4px">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required style="width:100%;padding:.6rem .75rem;border-radius:12px;border:1px solid #1b3a2b;background:#0b1511;color:#eaf7ef;outline:none"/>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">
+          <button id="btnDoLogin" type="submit" style="border-radius:14px;border:1px solid #1b3a2b;padding:.55rem .9rem;background:linear-gradient(180deg,#22c55e,#16a34a);color:#071009;font-weight:700">Entra</button>
+          <button id="btnRecover" type="button" style="background:none;border:none;color:#93e6b0;text-decoration:underline;opacity:.8">Password dimenticata?</button>
+        </div>
+        <div id="loginError" style="margin-top:10px;color:#fca5a5;display:none"></div>
+        <div id="loginDiag" style="margin-top:8px;color:#93e6b0;display:none"></div>
+        <button id="btnDemoLogin" type="button" style="display:none;margin-top:10px;border-radius:14px;border:1px solid #1b3a2b;padding:.45rem .8rem;background:rgba(255,255,255,.06);color:#eaf7ef">Accedi demo (superadmin)</button>
+      </form>
+      <div id="roleWarn" style="display:none;color:#fcd34d;font:500 12px system-ui;margin-top:10px">Accesso limitato: il tuo ruolo non consente modifiche. Contatta l'amministratore.</div>
+      <noscript><div style="color:#fca5a5;margin-top:12px">Abilita JavaScript per proseguire.</div></noscript>
+    </div>
+  </div>
+<p style="opacity:.85;margin:0 0 12px 0">Accedi con Netlify Identity per usare CRM e CER.</p>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button id="btnLogin" style="border-radius:14px;border:1px solid #1b3a2b;padding:.55rem .9rem;background:linear-gradient(180deg,#22c55e,#16a34a);color:#071009;font-weight:700">Accedi</button>
+        <button id="btnSignup" style="border-radius:14px;border:1px solid #1b3a2b;padding:.55rem .9rem;background:rgba(255,255,255,.03);color:#eaf7ef">Registrati</button>
+      </div>
+      <div id="roleWarn" style="display:none;color:#fcd34d;font:500 12px system-ui">Accesso limitato: il tuo ruolo non consente modifiche. Contatta l'amministratore.</div>
+      <noscript><div style="color:#fca5a5;margin-top:12px">Abilita JavaScript per proseguire.</div></noscript>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.svg" alt="CERtoUSER" />
+      <div class="titles">
+        <h1>CERtoUSER — Demo Locale</h1>
+        <small>v1.3 • Solo locale (no backend) • Dark/Green</small>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button data-tab="crm" class="active">CRM</button>
+      <button data-tab="cer">CER Manager</button>
+      <button data-tab="cabine">Cabine Primarie</button>
+      <button data-tab="contratti">Contratti</button>
+      <button data-tab="termo">Termo 3.0</button>
+      <button data-tab="superadmin">SuperAdmin</button>
+    <button id="btnLogout" class="chip" style="display:none;margin-left:8px">Logout</button>
+        <button data-tab="contatori" id="btnCounters">CONTATORI</button>
+</nav>
+  </header>
+
+  <section id="heroKPI" class="hero">
+    <div class="kpi">
+      <div class="kpi-card"><div class="kpi-label">Produzione Tot</div><div class="kpi-value" data-kpi="prod">0</div><div class="kpi-unit">kWh</div></div>
+      <div class="kpi-card"><div class="kpi-label">Condivisa</div><div class="kpi-value" data-kpi="share">0</div><div class="kpi-unit">kWh</div></div>
+      <div class="kpi-card"><div class="kpi-label">Eccedenza</div><div class="kpi-value" data-kpi="excess">0</div><div class="kpi-unit">kWh</div></div>
+      <div class="kpi-card"><div class="kpi-label">Incentivi Tot</div><div class="kpi-value" data-kpi="inc">0</div><div class="kpi-unit">€</div></div>
+      <div class="kpi-card"><div class="kpi-label">Produttori</div><div class="kpi-value" data-kpi="incProd">0</div><div class="kpi-unit">€</div></div>
+      <div class="kpi-card"><div class="kpi-label">Prosumer</div><div class="kpi-value" data-kpi="pros">0</div><div class="kpi-unit">€</div></div>
+      <div class="kpi-card"><div class="kpi-label">CER</div><div class="kpi-value" data-kpi="incCer">0</div><div class="kpi-unit">€</div></div>
+      <div class="kpi-card"><div class="kpi-label">Ricavi Trader</div><div class="kpi-value" data-kpi="trader">0</div><div class="kpi-unit">€</div></div>
+    </div>
+  </section>
+
+  <main id="app">
+    <section data-panel="crm" class="panel active">
+      <h2>CRM</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Nuovo Cliente</h3>
+          <form id="formCliente">
+            <div class="row"><label>Ragione Sociale/Nome</label><input name="nome" required /></div>
+            <div class="row"><label>Email</label><input name="email" type="email" /></div>
+            <div class="row"><label>Telefono</label><input name="tel" /></div>
+            <div class="row"><label>Codice Fiscale/P.IVA</label><input name="cfpi" /></div>
+            <div class="row"><label>Cabina Primaria (es. AC001E00420)</label><input name="cabina" /></div>
+            <div class="row"><label>POD (uno per riga)</label><textarea name="pods" rows="3" placeholder="IT001E..."></textarea></div>
+            <div class="row"><button type="submit">Salva cliente</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Import consumi (Excel)</h3>
+          <p>Accetta Excel .xlsx con colonne: <b>Cliente</b>, <b>Mese</b> (YYYY-MM), oppure Totale_kWh <i>oppure</i> F1,F2,F3. Se presente solo <b>Totale_kWh</b>, verrà suddiviso automaticamente <b>33/33/34</b>.</p>
+          <input type="file" id="xlsConsumi" accept=".xlsx" />
+          <button id="btnImportXLS">Importa</button>
+          <div id="importLog" class="log"></div>
+        </div>
+        <div class="card">
+          <h3>Rubrica</h3>
+          <table id="tblClienti"><thead><tr><th>Cliente</th><th>Cabina</th><th>POD</th><th>Azioni</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <dialog id="dlgCliente">
+        <form method="dialog" class="dlg">
+          <h3 id="dlgClienteTitle">Cliente</h3>
+          <div class="tabs-mini">
+            <button data-mini="consumi" class="active" type="button">Consumi</button>
+            <button data-mini="pods" type="button">POD</button>
+            <button data-mini="grafici" type="button">Grafici</button>
+          </div>
+          <div data-mini-panel="consumi" class="mini active">
+            <table id="tblConsumi"><thead><tr><th>Mese</th><th>F1</th><th>F2</th><th>F3</th><th>Totale</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div data-mini-panel="pods" class="mini">
+            <ul id="ulPods"></ul>
+          </div>
+          <div data-mini-panel="grafici" class="mini">
+            <canvas id="chartCliente" height="200"></canvas>
+          </div>
+          <menu>
+            <button value="close">Chiudi</button>
+          </menu>
+        </form>
+      </dialog>
+    </section>
+
+    <section data-panel="cer" class="panel">
+      <h2>CER Manager</h2>
+    <div id="cerTabs" class="subtabs" style="position:sticky;top:62px;z-index:20;display:flex;gap:8px;background:rgba(6,10,8,.85);backdrop-filter:blur(6px);padding:10px 8px;border-bottom:1px solid #12301f">
+      <button data-tab="cer_overview" class="pill">Panoramica</button>
+      <button data-tab="cer_impianti" class="pill active">Impianti</button>
+      <button data-tab="cer_partecipanti" class="pill">Partecipanti</button>
+      <button data-tab="cer_riparti" class="pill">Riparti</button>
+      <button data-tab="cer_contratti" class="pill">Contratti/Checklist CER</button>
+      <button data-tab="cer_impdocs" class="pill">Doc. Impianti</button>
+      <button data-tab="cer_param" class="pill">Parametri</button>
+    </div>
+    <section data-cer-tab="cer_overview" style="display:none"></section>
+    <section data-cer-tab="cer_impianti"></section>
+    <section data-cer-tab="cer_partecipanti" style="display:none"></section>
+    <section data-cer-tab="cer_riparti" style="display:none"></section>
+    <section data-cer-tab="cer_contratti" style="display:none"></section>
+    <section data-cer-tab="cer_impdocs" style="display:none"></section>
+    <section data-cer-tab="cer_param" style="display:none"></section>
+    
+      <div class="grid">
+        <div class="card">
+          <h3>Nuova CER</h3>
+          <form id="formCER">
+            <div class="row"><label>Nome CER</label><input name="nome" required /></div>
+            <div class="row"><label>Cabina Primaria</label><input name="cabina" /></div>
+            <div class="row"><label>Quota condivisa (%)</label><input name="quota" type="number" min="0" max="100" value="67"/></div>
+            <div class="row"><label>Preset riparto</label>
+              <select name="presetRip">
+                <option value="85-0-15">85 Prod / 0 Pros / 15 CER</option>
+                <option value="80-0-20">80 Prod / 0 Pros / 20 CER</option>
+                <option value="custom">Personalizzato</option>
+              </select>
+            </div>
+            <div class="row"><label>Riparto incentivi (Produttore / Prosumer / CER to USER) %</label>
+              <input name="ripProd" type="number" min="0" max="100" value="55" />
+              <input name="ripPros" type="number" min="0" max="100" value="50" />
+              <input name="ripCer"  type="number" min="0" max="100" value="15" />
+            </div>
+            <div class="row"><button type="submit">Salva CER</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Impianti (produttori)</h3>
+          <form id="formImpianto">
+            <div class="row"><label>CER</label><select name="cer"></select></div>
+            <div class="row"><label>Nome Impianto</label><input name="nome" required /></div>
+            <div class="row"><label>Potenza (kWp)</label><input name="kwp" type="number" step="0.1" required /></div>
+            <div class="row"><label>Produzione annua (kWh)</label><input name="kwh" type="number" step="1" required /></div>
+            <div class="row"><label>Produzione POD (generazione)</label><input name="genPod" type="text" placeholder="IT001E..." required /></div>
+            <div class="row"><label>Produttore (Cliente)</label><select name="clienteProd"></select></div>
+            <div class="row"><label>Impianto Superbonus 110%</label><input name="sb110" type="checkbox" /></div>
+            <div class="row"><label>Stato impianto</label><select name="statoImpianto"><option value="nuovo">Nuovo</option><option value="esistente">Esistente</option></select></div>
+            <div class="row"><label>Data allaccio</label><input name="dataAllaccio" type="date" /></div>
+            <div class="row"><label>Incentivo per impianto</label>
+              <label style="display:flex;gap:8px;align-items:center"><input name="useGlobalInc" type="checkbox" checked/> Usa valori globali (C1,C2,C3)</label>
+              <div id="perPlantInc" style="display:none;gap:6px;align-items:center">
+                <input name="incC1" type="number" step="0.001" placeholder="C1" style="width:90px"/>
+                <input name="incC2" type="number" step="0.001" placeholder="C2" style="width:90px"/>
+                <input name="incC3" type="number" step="0.001" placeholder="C3" style="width:90px"/>
+              </div>
+            </div>
+            <div class="row"><label>Latitudine</label><input name="lat" type="number" step="0.000001" /></div>
+            <div class="row"><label>Longitudine</label><input name="lng" type="number" step="0.000001" /></div>
+            <div class="row"><button type="submit">Aggiungi Impianto</button></div>
+          </form>
+          <div id="map" class="map"></div>
+          <table id="tblImpianti"><thead><tr><th>CER</th><th>Produttore</th><th>Impianto</th><th>kWp</th><th>kWh</th><th>Allaccio</th><th>Stato</th><th>Lat</th><th>Lng</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="card">
+          <h3>Partecipanti alla CER</h3>
+          <form id="formPartecipante">
+            <div class="row"><label>CER</label><select name="cer"></select></div>
+            <div class="row"><label>Cliente</label><select name="cliente"></select></div>
+            <div class="row"><label>Quota % assegnata</label><input name="quota" type="number" min="0" max="100" value="1"/></div>
+            <div class="row"><label>Prosumer</label><input name="prosumer" type="checkbox"/></div>
+            <div class="row"><button type="submit">Aggiungi Partecipante</button></div>
+          </form>
+          <table id="tblPartecipanti"><thead><tr><th>CER</th><th>Cliente</th><th>Quota %</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Parametri economici</h3>
+          <div class="row"><label>Incentivo CER (€/kWh) = C1 + C2 + C3</label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input id="incC1" type="number" step="0.001" value="0.120" style="width:90px"/>
+              <span>+</span>
+              <input id="incC2" type="number" step="0.001" value="0.008" style="width:90px"/>
+              <span>+</span>
+              <input id="incC3" type="number" step="0.001" value="0.004" style="width:90px"/>
+              <span style="margin-left:8px;opacity:.8">Totale:</span>
+              <b id="incTot">0.132</b>
+            </div>
+          </div>
+          <div class="row"><label>Frazione incentivo impianti 110% (0–1)</label><input id="inpFrac110" type="number" step="0.05" min="0" max="1" value="0.30"/></div>
+          <div class="row"><label>PUN (€/kWh) per eccedenze</label><input id="inpPUN" type="number" step="0.001" value="0.098"/></div>
+          <button id="btnRicalcola">Ricalcola</button>
+          <div id="calcLog" class="log"></div>
+        </div>
+        <div class="card">
+          <h3>Riparti & risultati</h3>
+          <table id="tblRiparti"><thead><tr><th>CER</th><th>Produzione kWh</th><th>Condivisa kWh</th><th>Incentivi Tot</th><th>Produttori</th><th>Prosumer</th><th>CER</th><th>Eccedenze kWh</th><th>Ricavi Trader</th></tr></thead><tbody></tbody></table>
+          <div class="btnrow">
+            <button id="btnExportRiparti">Export CSV</button>
+            <button id="btnExportRipartiXLSX" class="secondary">Export XLSX</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Grafici CER</h3>
+          <canvas id="chartCER" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section data-panel="cabine" class="panel">
+      <h2>Cabine Primarie</h2>
+      <div class="card">
+        <p>Aggregazione per codice Cabina. Filtra, vedi KPI e esporta CSV/XLSX.</p>
+        <div class="row"><label>Filtro Cabina</label><input id="filtroCabina" placeholder="es. AC001E00420"/></div>
+        <table id="tblCabine"><thead><tr><th>Cabina</th><th># Clienti</th><th># POD</th><th>Consumi Tot (kWh)</th></tr></thead><tbody></tbody></table>
+        <div class="btnrow">
+          <button id="btnExportCabine">Export CSV</button>
+          <button id="btnExportCabineXLSX" class="secondary">Export XLSX</button>
+        </div>
+      </div>
+    </section>
+
+    
+<section data-panel="contratti" class="panel">
+  <h2>Contratti & Modelli</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Ambito e Soggetto</h3>
+      <div class="row">
+        <label>Ambito</label>
+        <select id="selAmbito">
+          <option value="cer">CER</option>
+          <option value="cliente">Cliente</option>
+        </select>
+      </div>
+      <div class="row" id="rowSelCER"><label>Seleziona CER</label><select id="selCER"></select></div>
+      <div class="row" id="rowSelCliente" style="display:none"><label>Seleziona Cliente</label><select id="selCliente"></select></div>
+    </div>
+    <div class="card">
+      <h3>Genera documento</h3>
+      <form id="formDoc">
+        <div class="row">
+          <label>Modello</label>
+          <select name="modello" id="selModello"></select>
+        </div>
+        <div class="row"><label>Luogo e Data</label><input name="luogo" placeholder="Roma, 15/09/2025"/></div>
+        <div class="row"><label>Note/Parametri</label><textarea name="note" placeholder="Cabina, quota riparti, PUN, ecc."></textarea></div>
+        <div class="row"><button type="submit" data-requires="edit">Genera .docx</button></div>
+      </form>
+      <div id="docLog" class="log"></div>
+      <div class="muted text-xs">Disponibile a ruoli: Admin e SuperAdmin.</div>
+    </div>
+    <div class="card" id="cardTplAdmin" style="display:none">
+      <h3>Gestione Modelli (solo SuperAdmin)</h3>
+      <form id="formTpl">
+        <div class="row"><label>Ambito</label>
+          <select id="tplAmbito"><option value="cer">CER</option><option value="cliente">Cliente</option></select>
+        </div>
+        <div class="row"><label>Nome modello</label><input id="tplName" placeholder="es. Accordo produttore v1"/></div>
+        <div class="row"><label>File (.docx)</label><input id="tplFile" type="file" accept=".docx"/></div>
+        <div class="row"><button id="btnTplSave" type="button">Carica/Aggiorna</button></div>
+      </form>
+      <ul id="ulModelli"></ul>
+    </div>
+  </div>
+</section>
+
+
+    <section data-panel="termo" class="panel">
+      <h2>Termo 3.0</h2>
+      <div class="card">
+        <p>Gestione pratiche semplificata (solo locale). Puoi allegare documenti e segnare lo stato pratica.</p>
+        <form id="formTermo">
+          <div class="row"><label>Titolo pratica</label><input name="titolo" required/></div>
+          <div class="row"><label>Stato</label><select name="stato"><option>Avviata</option><option>Documenti</option><option>Approvata</option><option>Erogata</option></select></div>
+          <div class="row"><label>Scadenza</label><input name="scadenza" type="date"/></div>
+          <div class="row"><button type="submit">Aggiungi</button></div>
+        </form>
+        <table id="tblTermo"><thead><tr><th>Titolo</th><th>Stato</th><th>Scadenza</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section data-panel="superadmin" class="panel">
+      <h2>SuperAdmin (locale)</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Tema</h3>
+          <div class="row"><label>Selettore tema</label>
+            <select id="selTheme">
+              <option value="classic">Classic Dark/Green</option>
+              <option value="emerald">Emerald Neon</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Brand</h3>
+          <div class="row"><label>Logo (SVG/PNG)</label><input id="inpLogo" type="file" accept=".svg,.png"/></div>
+          <div class="row"><button id="btnSaveBrand">Salva Brand</button></div>
+        </div>
+        <div class="card">
+          <h3>Default economici</h3>
+          <div class="row"><label>Incentivo CER (€/kWh)</label><input id="defIncentivo" type="number" step="0.001" value="0.132"/></div>
+          <div class="row"><label>PUN (€/kWh) eccedenze</label><input id="defPUN" type="number" step="0.001" value="0.098"/></div>
+          <div class="row"><label>Riparto default (Prod/Pros/CER)</label><span class="badge">85 / 0 / 15</span></div>
+          <button id="btnSaveEconomics">Salva default</button>
+        </div>
+        <div class="card">
+          <h3>Esporta backup</h3>
+          <button id="btnBackup">Scarica JSON</button>
+          <input id="inpRestore" type="file" accept="application/json"/>
+          <button id="btnRestore">Ripristina</button>
+        </div>
+      </div>
+    </section>
+  
+        <div class="card">
+          <h3>Checklist CER (Contrattualistica)</h3>
+          <div class="row"><label>Seleziona CER</label><select id="selChecklistCER"></select></div>
+          <table id="tblChecklist"><thead><tr><th>Documento</th><th>Obbligatorio</th><th>Stato</th><th>Allegato</th><th>Azioni</th></tr></thead><tbody></tbody></table>
+          <div class="row"><button id="btnAddChecklist">+ Aggiungi voce</button></div>
+        </div>
+
+        <div class="card">
+          <h3>Checklist Impianto</h3>
+          <div class="row"><label>Seleziona Impianto</label><select id="selImpChecklist"></select></div>
+          <table id="tblImpChecklist"><thead><tr><th>Documento</th><th>Obbligatorio</th><th>Stato</th><th>Allegato</th><th>Azioni</th></tr></thead><tbody></tbody></table>
+          <div class="row"><button id="btnAddImpChecklist">+ Aggiungi voce</button></div>
+        </div>
+</main>
+
+  <footer class="foot">
+    <small>© CERtoUSER — Demo Locale v1.3 • Dati salvati in localStorage</small>
+  </footer>
+
+  <script src="assets/contracts.js"></script>
+  <script src="assets/app.js"></script>
+
+<script>
+  (function(){
+    const form=document.getElementById('formImpianto');
+    if(!form) return;
+    const cb=form.querySelector('input[name="useGlobalInc"]');
+    const box=form.querySelector('#perPlantInc');
+    function upd(){ if(cb && box) box.style.display = cb.checked ? 'none':'flex'; }
+    if(cb){ cb.addEventListener('change', upd); setTimeout(upd,0); }
+  })();
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var contrattiBtn = document.querySelector('nav.tabs button[data-tab="contratti"]');
+  if (contrattiBtn) {
+    contrattiBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      window.location.href = '/modules/contracts/contracts.html';
+    }, { once: true });
+  }
+  var countersBtn = document.getElementById('btnCounters');
+  if (countersBtn) {
+    countersBtn.addEventListener('click', function(){
+      document.body.classList.toggle('show-counters');
+    });
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+COME SI USA (zero tecnica)
+1) Apri la cartella della tua Suite sul PC.
+2) Copia qui dentro tutta la cartella "Installer_Package_ContrattoServizi_v1".
+3) Entra nella cartella e fai doppio click su:  INSTALLA.bat
+4) Lo script fa il backup, installa i template e aggiorna models.json.
+5) Poi fai il deploy su Netlify (CLI o drag&drop).

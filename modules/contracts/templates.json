@@ -1,0 +1,26 @@
+{
+  "templates": [
+    {
+      "code": "SERVIZI_CER_CTUSER",
+      "name": "Contratto di Servizi CER \u2194 CER TO USER",
+      "desc": "Accordo servizi gestione CER, non vessatorio, conforme principi GSE/ARERA.",
+      "path": "templates/servizio_cer_to_user.html"
+    },
+    {
+      "code": "ADESIONE_PROSUMER",
+      "name": "Adesione Prosumer alla CER",
+      "desc": "Adesione con riparti e obblighi documentali.",
+      "path": "templates/adesione_prosumer.html"
+    },
+    {
+      "code": "STATUTO_BASE",
+      "name": "Statuto CER \u2014 Canovaccio",
+      "desc": "Bozza compatibile con riparti indicati; da adattare a forma associativa.",
+      "path": "templates/statuto_base.html"
+    }
+  ],
+  "placeholders": {
+    "CER_NAME": "CER Ponte Grande",
+    "CTUSER_QUOTA_15": "15"
+  }
+}

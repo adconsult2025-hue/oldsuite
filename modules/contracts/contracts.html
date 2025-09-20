@@ -1,0 +1,439 @@
+﻿<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Contratti CER</title>
+  <style>
+    body{font:14px system-ui,Arial,sans-serif;margin:0;background:#0b1320;color:#e6eefc}
+    .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+    h1{font-size:20px;margin:8px 0 16px}
+    .card{background:#0f1b2d;border:1px solid #1c2a44;border-radius:12px;padding:12px}
+    label{display:block;margin:8px 0 4px}
+    input,select,button{background:#0b1524;color:#e6eefc;border:1px solid #1c2a44;border-radius:8px;padding:8px;width:100%}
+    button{cursor:pointer}
+    #previewFrame{width:100%;height:70vh;border:0;background:#fff;border-radius:8px}
+    .btnrow{display:flex;gap:8px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Anteprima</h1>
+      <iframe id="previewFrame"></iframe>
+      <div class="btnrow">
+        <button id="btnPreview">Anteprima</button>
+        <button id="btnPrint">Stampa/PDF</button>
+        <button id="btnDownloadHtml">Download HTML</button>
+      </div>
+    </div>
+    <div class="card">
+      <h1>Genera documento</h1>
+      <label>Modello</label>
+      <select id="modelSelect"></select>
+      <label>Seleziona CER (online)</label>
+<select id="cerSelect"></select>
+
+
+      <input id="CER_DENOMINAZIONE" placeholder="CER [Denominazione]">
+      <label>QS</label>
+      <select id="QS_15_FLAG">
+        <option>QS 15%</option>
+        <option>QS custom</option>
+      </select>
+    </div>
+  </div>
+
+  
+<script>
+(function(){
+  async function loadCerRegistry(){
+    try{
+      const res = await fetch('/data/cer/registry.json', {cache:'no-store'});
+      if(!res.ok) throw new Error('CER registry non raggiungibile');
+      const j = await res.json();
+      const list = Array.isArray(j?.cer_list) ? j.cer_list : [];
+      const sel = document.getElementById('cerSelect');
+      if(!sel) return;
+      sel.innerHTML = '';
+      list.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.id; o.textContent = c.denominazione || c.id;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => applyCerToForm(list.find(x=>x.id===sel.value)));
+      // seleziona la prima e applica
+      if (list[0]) { sel.value = list[0].id; applyCerToForm(list[0]); }
+    }catch(e){ console.error(e); }
+  }
+  function applyCerToForm(cer){
+    try{
+      var inp = document.getElementById('CER_DENOMINAZIONE');
+      if (inp && cer && cer.denominazione){
+        inp.value = cer.denominazione;
+        if (typeof generate === 'function') generate('preview');
+      }
+    }catch(e){ console.warn('applyCerToForm', e); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadCerRegistry);
+  else loadCerRegistry();
+})();
+</script>
+
+<script>
+(function(){
+  function regen(){ if (typeof generate==='function') generate('preview'); }
+  ['CER_DENOMINAZIONE','QS_15_FLAG'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el){ ['input','change'].forEach(function(ev){ el.addEventListener(ev, regen); }); }
+  });
+  var cs = document.getElementById('cerSelect');
+  if (cs){ cs.addEventListener('change', regen); }
+})();
+</script>
+<!-- CTU_PATCH_OVERRIDE -->
+<script>
+(function(){
+  // sostituzione robusta: {{ KEY }} con tolleranza a spazi/maiuscole/entità
+  window.applyTemplate = function(html, data){
+    try{
+      html = String(html || '').replace(/&#123;/g, '{').replace(/&#125;/g, '}');
+      var upper = {};
+      if (data && typeof data === 'object'){
+        Object.keys(data).forEach(function(k){ upper[String(k).toUpperCase()] = data[k]; });
+      }
+      return html.replace(/\{\{\s*([A-Z0-9_]+)\s*\}\}/gi, function(_, key){
+        var v = upper[String(key).toUpperCase()];
+        return (v !== undefined && v !== null) ? String(v) : '';
+      });
+    }catch(e){ console.error('applyTemplate override error', e); return String(html||''); }
+  };
+
+  function currentData(){
+    var d = {};
+    var inp = document.getElementById('CER_DENOMINAZIONE');
+    d.CER_DENOMINAZIONE = inp ? (inp.value || '') : '';
+    var qs = document.getElementById('QS_15_FLAG');
+    d.QS_15_FLAG = qs ? (qs.value || 'QS 15%') : 'QS 15%';
+    return d;
+  }
+
+  // generate patch: usa applyTemplate robusta e gestisce preview/print/download
+  window.generate = function(mode){
+    try{
+      var t = (window.templates && window.templates[0]) || null;
+      if (!t){ alert('Nessun modello caricato'); return; }
+      var data = currentData();
+      var filled = window.applyTemplate(t.html, data);
+      var ifr = document.getElementById('previewFrame');
+      var doc = ifr.contentDocument || ifr.contentWindow.document;
+      doc.open(); doc.write(filled); doc.close();
+      if (mode === 'print'){ ifr.contentWindow.focus(); ifr.contentWindow.print(); }
+      else if (mode === 'download'){
+        var blob = new Blob([filled], {type:'text/html'});
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (t.code || 'MODEL') + '_' + (data.CER_DENOMINAZIONE || 'CER') + '.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+    }catch(e){ console.error('generate override error', e); }
+  };
+
+  // bind: cambia CER → aggiorna input + anteprima
+  function regen(){ try{ window.generate('preview'); }catch(e){} }
+  var sel = document.getElementById('cerSelect');
+  if (sel){
+    sel.addEventListener('change', function(){
+      var name = (sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].text) || '';
+      var inp = document.getElementById('CER_DENOMINAZIONE');
+      if (inp) inp.value = name;
+      regen();
+    });
+  }
+  ['CER_DENOMINAZIONE','QS_15_FLAG'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el){ ['input','change'].forEach(function(ev){ el.addEventListener(ev, regen); }); }
+  });
+
+  // primo render se già c'è un template caricato
+  if (window.templates && window.templates.length) regen();
+})();
+</script>
+
+
+<!-- CTU_LAZY_LOADER_V1 -->
+<script>
+(function(){
+  // 0) Utility
+  function log(){ try{ console.log.apply(console, arguments); }catch(_){} }
+  function warn(){ try{ console.warn.apply(console, arguments); }catch(_){} }
+
+  // 1) applyTemplate tollerante: {{KEY}} o {{{KEY}}}
+  window.applyTemplate = function(html, data){
+    try{
+      html = String(html||'').replace(/&#123;/g,'{').replace(/&#125;/g,'}');
+      var U = {}; Object.keys(data||{}).forEach(k=>U[String(k).toUpperCase()]=data[k]);
+      return html.replace(/\{\{\{?\s*([A-Z0-9_]+)\s*\}\}\}?/gi, function(_,k){
+        var v = U[String(k).toUpperCase()];
+        return (v!==undefined && v!==null) ? String(v) : '';
+      });
+    }catch(e){ console.error('applyTemplate err', e); return String(html||''); }
+  };
+
+  // 2) Caricamento pigrio del modello (se manca window.templates[0])
+  async function ensureTemplateLoaded(){
+    if (window.templates && window.templates[0]) return true;
+    try{
+      const r = await fetch('/data/models/contracts/models.json', {cache:'no-store'});
+      const cfg = await r.json();
+      const target = (cfg.models||[]).find(m => m.id==='contratto_servizi_certouser_v1') || (cfg.models||[])[0];
+      if (!target || !target.files || !target.files.html){ warn('Nessun modello in registry'); return false; }
+      const tRes = await fetch(target.files.html, {cache:'no-store'});
+      const html = await tRes.text();
+      window.templates = [{ name: target.name||target.id, code: (target.id||'MODEL').toUpperCase(), desc:'Registry', html }];
+      window.currentTemplateIndex = 0;
+      log('CTU lazy-load:', target.id);
+      return true;
+    }catch(e){ console.error('ensureTemplateLoaded err', e); return false; }
+  }
+
+  // 3) Stato CER + lettura registry CER (se esiste)
+  const CER_STATE = {};
+  async function loadCerRegistry(){
+    try{
+      const res = await fetch('/data/cer/registry.json',{cache:'no-store'});
+      const j = await res.json();
+      const list = Array.isArray(j?.cer_list) ? j.cer_list : [];
+      const sel = document.getElementById('cerSelect');
+      if (sel && list.length){
+        sel.innerHTML = '';
+        list.forEach(c=>{
+          const o = document.createElement('option'); o.value=c.id; o.textContent=c.denominazione||c.id; sel.appendChild(o);
+        });
+        sel.addEventListener('change', ()=>{
+          const cer = list.find(x=>x.id===sel.value);
+          applyCer(cer);
+        });
+        sel.value = sel.options[0]?.value || '';
+        applyCer(list.find(x=>x.id===sel.value) || list[0]);
+      }
+    }catch(e){ /* opzionale: silenzio se non esiste registry */ }
+  }
+  function applyCer(cer){
+    CER_STATE.cer = cer||{};
+    const el = document.getElementById('CER_DENOMINAZIONE');
+    if (el) el.value = CER_STATE.cer.denominazione || el.value || '';
+    regen();
+  }
+
+  // 4) Dati correnti per merge
+  function currentData(){
+    const d = {};
+    d.CER_DENOMINAZIONE = (document.getElementById('CER_DENOMINAZIONE')||{}).value || (CER_STATE.cer?.denominazione||'');
+    d.QS_15_FLAG        = (document.getElementById('QS_15_FLAG')||{}).value || 'QS 15%';
+    d.CER_CF_PIVA       = CER_STATE.cer?.cf_piva || '';
+    d.CER_PEC           = CER_STATE.cer?.pec     || '';
+    d.CER_SEDE          = CER_STATE.cer?.sede    || '';
+    d.PRODUTTORE_MAX55  = '55';
+    d.PROSUMER_MAX50    = '50';
+    d.VT_LORDO_BASE     = '0.132';
+    return d;
+  }
+
+  // 5) generate con lazy-load e senza alert fastidiosi
+  window.generate = async function(mode){
+    try{
+      const ok = await ensureTemplateLoaded();
+      if (!ok) { warn('Modello non disponibile'); return; }
+      var t = window.templates[0];
+      var filled = window.applyTemplate(t.html, currentData());
+      var ifr = document.getElementById('previewFrame');
+      var doc = ifr.contentDocument || ifr.contentWindow.document;
+      doc.open(); doc.write(filled); doc.close();
+      if (mode==='print'){ ifr.contentWindow.focus(); ifr.contentWindow.print(); }
+      else if (mode==='download'){
+        var blob=new Blob([filled],{type:'text/html'}); var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob); a.download=(t.code||'MODEL')+'.html'; a.click(); URL.revokeObjectURL(a.href);
+      }
+    }catch(e){ console.error('generate err', e); }
+  };
+
+  function regen(){ try{ window.generate('preview'); }catch(e){} }
+
+  // 6) Hook eventi
+  ['CER_DENOMINAZIONE','QS_15_FLAG'].forEach(id=>{
+    const el=document.getElementById(id); if(el){ ['input','change'].forEach(ev=>el.addEventListener(ev, regen)); }
+  });
+  const sel = document.getElementById('cerSelect');
+  if (sel){ sel.addEventListener('change', regen); }
+
+  // 7) Bootstrap iniziale: carica CER registry e fa un primo render
+  (function init(){
+    // prima carico CER registry (se presente), poi rigenero
+    loadCerRegistry().finally(()=>regen());
+  })();
+
+})();
+</script>
+<!-- CTU_USER_TEMPLATES_V1 -->
+<script>
+(function(){
+  const LS_KEY = 'ctu_user_templates_v1';
+  const LS_SEL = 'ctu_current_tpl_code';
+
+  function readUserTemplates(){
+    try{ return JSON.parse(localStorage.getItem(LS_KEY)||'[]')||[]; }catch(e){ return []; }
+  }
+  function writeUserTemplates(arr){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(arr||[])); }catch(e){}
+  }
+  function allTemplates(){
+    const user = readUserTemplates();
+    const builtin = (window.templates && Array.isArray(window.templates)) ? window.templates : [];
+    // Utente prima, poi built-in
+    return [...user, ...builtin];
+  }
+  function currentByCode(code){
+    return allTemplates().find(t => (t.code||'').toUpperCase() === String(code||'').toUpperCase());
+  }
+  function setCurrentTemplateByCode(code){
+    localStorage.setItem(LS_SEL, String(code||''));
+    // Sincronizza window.templates: metti al primo posto quello scelto (senza perdere gli altri)
+    const all = allTemplates();
+    const pick = currentByCode(code) || all[0];
+    if (!pick) return;
+    // ricrea window.templates con pick in testa
+    const rest = all.filter(t => (t.code||'') !== (pick.code||''));
+    window.templates = [pick, ...rest];
+    window.currentTemplateIndex = 0;
+  }
+  async function ensureLoadedThenRender(){
+    // se non c'è nulla, lascia agire il lazy loader della pagina (ensureTemplateLoaded esistente)
+    try{
+      if (!(window.templates && window.templates[0]) && typeof ensureTemplateLoaded === 'function'){
+        await ensureTemplateLoaded();
+      }
+    }catch(e){}
+    // prova a ripristinare il selezionato
+    const saved = localStorage.getItem(LS_SEL);
+    if (saved && currentByCode(saved)) setCurrentTemplateByCode(saved);
+    // genera anteprima
+    try{ if (typeof generate==='function') generate('preview'); }catch(e){}
+    renderToolbar(); // (re)costruisci UI
+  }
+
+  // UI flottante
+  function renderToolbar(){
+    let bar = document.getElementById('ctuModelBar');
+    if (bar) bar.remove();
+
+    const css = document.createElement('style');
+    css.textContent = \
+      #ctuModelBar{position:fixed;right:16px;bottom:16px;background:#0b1220; color:#e8f0ff; 
+        border:1px solid #1e2a44;border-radius:14px;padding:12px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);z-index:9999}
+      #ctuModelBar h4{margin:0 0 8px;font:600 13px/1.2 system-ui,Segoe UI,Roboto}
+      #ctuModelBar select,#ctuModelBar button{font:12px system-ui;padding:6px 8px;border-radius:10px;border:1px solid #243252;background:#0f1628;color:#e8f0ff}
+      #ctuModelBar select{min-width:260px;margin-right:6px}
+      #ctuModelBar .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+      #ctuModelBar .muted{opacity:.7;font-size:11px;margin-top:6px}
+      #ctuModelBar .danger{border-color:#6b1e1e;background:#201014;color:#ffd7d7}
+    \;
+    document.head.appendChild(css);
+
+    bar = document.createElement('div');
+    bar.id = 'ctuModelBar';
+    bar.innerHTML = \
+      <h4>Modelli</h4>
+      <div class="row">
+        <select id="ctuModelSelect"></select>
+        <button id="ctuBtnImport">Importa HTML</button>
+        <button id="ctuBtnExport">Esporta pack</button>
+        <button id="ctuBtnDelete" class="danger">Elimina</button>
+      </div>
+      <div class="muted">I modelli importati vengono salvati nel browser (localStorage).</div>
+      <input type="file" id="ctuInputHtml" accept=".html,.htm" style="display:none">
+    \;
+    document.body.appendChild(bar);
+
+    const sel = bar.querySelector('#ctuModelSelect');
+    const list = allTemplates();
+    sel.innerHTML = '';
+    list.forEach((t,i)=>{
+      const o = document.createElement('option');
+      o.value = t.code || ('TPL_'+i);
+      o.textContent = (t.name||t.code||('Modello '+(i+1))) + (i<readUserTemplates().length?' (mio)':'');
+      sel.appendChild(o);
+    });
+
+    // selezione corrente
+    const curCode = (window.templates && window.templates[0] && window.templates[0].code) || localStorage.getItem(LS_SEL);
+    if (curCode) sel.value = curCode;
+
+    sel.addEventListener('change', ()=>{
+      setCurrentTemplateByCode(sel.value);
+      try{ generate('preview'); }catch(e){}
+    });
+
+    // Import
+    const input = bar.querySelector('#ctuInputHtml');
+    bar.querySelector('#ctuBtnImport').onclick = ()=> input.click();
+    input.onchange = async (e)=>{
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const name = prompt('Nome modello', file.name.replace(/\.html?$/i,'').slice(0,60)) || 'Modello';
+      const code = prompt('Codice (unico, maiuscolo, underscore)', name.toUpperCase().replace(/\W+/g,'_').slice(0,40)) || 'MODEL';
+      const user = readUserTemplates();
+      // sostituisci se esiste stesso code
+      const idx = user.findIndex(t => (t.code||'')===code);
+      if (idx>=0) user[idx] = {name, code, desc:'Import HTML', html:text};
+      else user.unshift({name, code, desc:'Import HTML', html:text});
+      writeUserTemplates(user);
+      setCurrentTemplateByCode(code);
+      ensureLoadedThenRender();
+      e.target.value = '';
+    };
+
+    // Export
+    bar.querySelector('#ctuBtnExport').onclick = ()=>{
+      const payload = { exported_at: new Date().toISOString(), templates: readUserTemplates() };
+      const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'contracts_templates_pack.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    // Delete (solo modelli utente)
+    bar.querySelector('#ctuBtnDelete').onclick = ()=>{
+      const code = sel.value;
+      const user = readUserTemplates();
+      const idx = user.findIndex(t => (t.code||'')===code);
+      if (idx<0) { alert('Puoi eliminare solo un modello importato.'); return; }
+      if (!confirm('Eliminare il modello "'+(user[idx].name||user[idx].code)+'"?')) return;
+      user.splice(idx,1); writeUserTemplates(user);
+      // fallback su built-in o su primo utente rimasto
+      const next = (user[0]?.code) || ((window.templates && window.templates[0]?.code) || null);
+      setCurrentTemplateByCode(next);
+      ensureLoadedThenRender();
+    };
+  }
+
+  // bootstrap
+  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', ensureLoadedThenRender);
+  else ensureLoadedThenRender();
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

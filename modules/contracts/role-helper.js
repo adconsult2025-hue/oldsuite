@@ -1,0 +1,1 @@
+window.CERTOUSER_IDENTITY = window.CERTOUSER_IDENTITY || { role: "Admin", email: "" };

@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Contratto Servizi CER</title>
+<style>
+  body{font:12pt/1.4 'Times New Roman',serif;padding:18mm;color:#111}
+  h1,h2{margin:0 0 8pt} h1{font-size:16pt;text-align:center}
+  .muted{color:#555} .box{border:1px solid #000;padding:8pt;margin:6pt 0}
+  .sig{margin-top:24pt;display:flex;justify-content:space-between}
+  @page{size:A4;margin:18mm}
+</style></head>
+<body>
+  <h1>Contratto di Servizi per la Gestione della Comunità Energetica Rinnovabile</h1>
+  <p class="muted">Tra:</p>
+  <div class="box">
+    <b>CER denominata "{{CER_NAME}}"</b>, CF/P.IVA {{CER_CF}}, con sede in {{CER_ADDRESS}}, {{CER_CAP}} {{CER_COMUNE}} ({{CER_PROV}}), PEC: {{CER_PEC}} — di seguito "CER".
+  </div>
+  <p class="muted">e</p>
+  <div class="box">
+    <b>CER TO USER</b> (il "Gestore"), nella persona del referente {{REFERENTE_NOME}} ({{REFERENTE_EMAIL}} — {{REFERENTE_TEL}}).
+  </div>
+
+  <h2>Premesse</h2>
+  <ol>
+    <li>La CER è istituita ai sensi della normativa italiana vigente (DM 7/12/2023, ARERA 727/2022/R/eel e ss.mm.).</li>
+    <li>Le parti intendono disciplinare i servizi di gestione operativa, amministrativa, tecnica e di compliance GSE/ARERA.</li>
+  </ol>
+
+  <h2>Art. 1 — Oggetto</h2>
+  <p>Il Gestore eroga servizi per: i) costituzione/tenuta anagrafiche CER e partecipanti; ii) mappatura POD↔Cabina Primaria ({{CABINA_PRIMARIA}}); iii) riparti energia condivisa e calcolo corrispettivi; iv) adempimenti e portale GSE; v) rendicontazione e reportistica; vi) contrattualistica e aggiornamenti normativi; vii) interfaccia con Trader {{TRADER_RAGIONE_SOCIALE}} (P.IVA {{TRADER_PIVA}}) per cessione eccedenze/sconti in fattura dei riparti.</p>
+
+  <h2>Art. 2 — Corrispettivi</h2>
+  <p>La CER riconosce al Gestore un compenso composto da: (a) quota fissa annua per servizi di piattaforma e segreteria; (b) quota variabile collegata ai volumi di energia condivisa e al valore unitario VT lordo (base {{VT_LORDO_BASE}} €/kWh), con riserva di conguaglio in base ai dati GSE.</p>
+  <p>Il modello di riparto economico è coerente con i limiti interni deliberati: Produttore max {{PRODUTTORE_MAX55}}%, Prosumer max {{PROSUMER_MAX50}}%, quota Gestore (CER TO USER) {{CTUSER_QUOTA_15}}% su VT lordo {{VT_LORDO_BASE}} ({{QS_15_FLAG}}), residuo ai consumer pari a {{RIPARTO_RESIDUALE_CONSUMER}}% tramite CER.</p>
+
+  <h2>Art. 3 — Durata</h2>
+  <p>Durata 60 mesi con rinnovo tacito annuale salvo disdetta con preavviso 60 giorni.</p>
+
+  <h2>Art. 4 — Obblighi del Gestore</h2>
+  <ul>
+    <li>Manutenzione e hosting della piattaforma CERtoUSER Suite; assistenza all'uso.</li>
+    <li>Aggiornamento normativo e adeguamento delle procedure di calcolo ai provvedimenti GSE/ARERA.</li>
+    <li>Rendicontazione mensile e pagamento trimestrale delle spettanze, se del caso.</li>
+  </ul>
+
+  <h2>Art. 5 — Obblighi della CER</h2>
+  <ul>
+    <li>Conferire dati e documenti veritieri (POD, misure, anagrafiche, delibere).</li>
+    <li>Autorizzare i collegamenti con {{TRADER_RAGIONE_SOCIALE}} per gestione sconti in fattura dei riparti.</li>
+  </ul>
+
+  <h2>Art. 6 — Clausole di tutela (non vessatorie)</h2>
+  <ul>
+    <li>Responsabilità limitata al dolo o colpa grave.</li>
+    <li>Penale moratoria ragionevole per ritardi documentali che impediscano adempimenti GSE.</li>
+    <li>Continuità del servizio in caso di cessione impianti/rami d'azienda, con facoltà di subentro.</li>
+  </ul>
+
+  <h2>Art. 7 — Trattamento dati</h2>
+  <p>Ai sensi del GDPR, le parti agiscono come autonomi titolari; si allega informativa e, ove necessario, nomina a responsabile esterno.</p>
+
+  <h2>Art. 8 — Foro e legge applicabile</h2>
+  <p>Legge italiana; foro competente secondo criteri del consumatore ove applicabili, altrimenti quello della sede della CER.</p>
+
+  <div class="sig">
+    <div>Luogo e data: {{CER_COMUNE}}, ____ / ____ / ______</div>
+    <div>Il Gestore: ____________________</div>
+    <div>La CER: ____________________</div>
+  </div>
+  <p class="muted">Codice: SERVIZI_CER_CTUSER — Allegati: A) Listino servizi; B) Informativa privacy; C) Schema riparti.</p>
+</body></html>

@@ -1,0 +1,107 @@
+﻿{
+    "updated_at":  "2025-09-20",
+    "models":  [
+                   {
+                       "id":  "contratto_servizi_certouser_v1",
+                       "name":  "Contratto Servizi CERTOUSER v1.0",
+                       "version":  "1.0.0",
+                       "category":  "contratti",
+                       "visibility_roles":  [
+                                                "SuperAdmin",
+                                                "Admin"
+                                            ],
+                       "files":  {
+                                     "docx":  "/assets/templates/contratti/Contratto_Servizi_CERtoUSER_template_v1.docx",
+                                     "html":  "/assets/templates/contratti/Contratto_Servizi_CERtoUSER_template_v1.html",
+                                     "schema":  "/assets/templates/contratti/merge_schema_v1.json",
+                                     "example_payload":  "/assets/templates/contratti/contratto_cer_payload_example_v1.json",
+                                     "pdf_sample":  "/assets/templates/contratti/Contratto_Servizi_CERtoUSER_v1_0.pdf"
+                                 },
+                       "mapping":  {
+                                       "FORNITORE.sede":  {
+                                                              "source":  "settings.fornitore.sede",
+                                                              "default":  "Via [â—], [CAP] [CittÃ ] ([PR])"
+                                                          },
+                                       "FORNITORE.piva":  {
+                                                              "source":  "settings.fornitore.piva",
+                                                              "default":  "IT[â—]"
+                                                          },
+                                       "FORNITORE.pec":  {
+                                                             "source":  "settings.fornitore.pec",
+                                                             "default":  "pec@certouser.it"
+                                                         },
+                                       "FORNITORE.legale_rappresentante":  {
+                                                                               "source":  "settings.fornitore.legale_rappresentante",
+                                                                               "default":  "Ing. [â—]"
+                                                                           },
+                                       "CER.ragione_sociale":  {
+                                                                   "source":  "cer.ragione_sociale"
+                                                               },
+                                       "CER.sede":  {
+                                                        "source":  "cer.sede"
+                                                    },
+                                       "CER.cf":  {
+                                                      "source":  "cer.codice_fiscale"
+                                                  },
+                                       "CER.pec":  {
+                                                       "source":  "cer.pec"
+                                                   },
+                                       "CER.iban":  {
+                                                        "source":  "cer.iban"
+                                                    },
+                                       "CER.cabina_primaria":  {
+                                                                   "source":  "cer.cabina_primaria"
+                                                               },
+                                       "CER.legale_rappresentante":  {
+                                                                         "source":  "cer.legale_rappresentante",
+                                                                         "default":  "[â—]"
+                                                                     },
+                                       "CER.referente.nome":  {
+                                                                  "source":  "cer.referente.nome"
+                                                              },
+                                       "CER.referente.cognome":  {
+                                                                     "source":  "cer.referente.cognome"
+                                                                 },
+                                       "CER.referente.email":  {
+                                                                   "source":  "cer.referente.email"
+                                                               },
+                                       "TRADER.ragione_sociale":  {
+                                                                      "source":  "cer.trader.ragione_sociale",
+                                                                      "default":  "OMNIA ENERGIA S.p.A."
+                                                                  },
+                                       "CONTRATTO.decorrenza":  {
+                                                                    "source":  "contratti.decorrenza",
+                                                                    "default":  "{{today}}"
+                                                                },
+                                       "CONTRATTO.pagamenti":  {
+                                                                   "source":  "contratti.pagamenti",
+                                                                   "default":  "30 gg DF"
+                                                               },
+                                       "ECONOMIA.qs_percentuale":  {
+                                                                       "source":  "settings.politiche.qs_percentuale",
+                                                                       "default":  15
+                                                                   },
+                                       "ECONOMIA.cadenza":  {
+                                                                "source":  "settings.fatturazione.cadenza",
+                                                                "default":  "mensile"
+                                                            },
+                                       "ECONOMIA.pagamento":  {
+                                                                  "source":  "settings.fatturazione.pagamento",
+                                                                  "default":  "30 gg DF"
+                                                              },
+                                       "ECONOMIA.sconto_in_fattura":  {
+                                                                          "source":  "contratti.sconto_in_fattura",
+                                                                          "default":  "No"
+                                                                      },
+                                       "RIPARTI.max_produttore":  {
+                                                                      "source":  "settings.politiche.max_produttore",
+                                                                      "default":  55
+                                                                  },
+                                       "RIPARTI.max_prosumer":  {
+                                                                    "source":  "settings.politiche.max_prosumer",
+                                                                    "default":  50
+                                                                }
+                                   }
+                   }
+               ]
+}
