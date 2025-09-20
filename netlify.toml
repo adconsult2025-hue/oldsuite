@@ -1,6 +1,16 @@
 [build]
-  publish = "."
   functions = "netlify/functions"
+  publish   = "."
+
+[[redirects]]
+  from = "/api/sign-gcs-upload"
+  to   = "/.netlify/functions/sign-gcs-upload"
+  status = 200
+
+[[redirects]]
+  from = "/api/register-doc"
+  to   = "/.netlify/functions/register-doc"
+  status = 200
 
 [functions]
   node_bundler = "esbuild"
