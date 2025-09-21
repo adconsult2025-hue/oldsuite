@@ -324,16 +324,84 @@
     <section data-panel="termo" class="panel">
       <h2>Termo 3.0</h2>
       <div class="card">
-        <p>Gestione pratiche semplificata (solo locale). Puoi allegare documenti e segnare lo stato pratica.</p>
+        <p>Gestione pratiche semplificata (solo locale). Puoi allegare documenti, pianificare il cronoprogramma e monitorare l'avanzamento.</p>
+        <p id="termFormInfo" class="muted text-xs term-form-info">Creazione nuova pratica.</p>
         <form id="formTermo">
           <div class="row"><label>Titolo pratica</label><input name="titolo" required/></div>
           <div class="row"><label>Stato</label><select name="stato"><option>Avviata</option><option>Documenti</option><option>Approvata</option><option>Erogata</option></select></div>
           <div class="row"><label>Scadenza</label><input name="scadenza" type="date"/></div>
-          <div class="row"><button type="submit">Aggiungi</button></div>
+          <div class="row column">
+            <div class="steps-editor">
+              <div class="steps-editor-header">
+                <div>
+                  <h4>Cronoprogramma</h4>
+                  <p class="muted text-xs" id="termStepSummary">Nessuna fase impostata.</p>
+                </div>
+                <div class="btnrow">
+                  <button type="button" id="btnAddTermoStep" class="secondary">+ Aggiungi fase</button>
+                </div>
+              </div>
+              <table id="tblTermoSteps">
+                <thead>
+                  <tr>
+                    <th>Descrizione</th>
+                    <th>Responsabile</th>
+                    <th>Prevista</th>
+                    <th>Effettiva</th>
+                    <th>Stato</th>
+                    <th>Azioni</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="row term-form-actions">
+            <div class="btnrow">
+              <button type="submit" id="btnTermoSave">Salva pratica</button>
+              <button type="button" id="btnTermoReset" class="secondary">Nuova pratica</button>
+            </div>
+          </div>
         </form>
-        <table id="tblTermo"><thead><tr><th>Titolo</th><th>Stato</th><th>Scadenza</th></tr></thead><tbody></tbody></table>
+        <div class="row"><label>Filtro stato pratica</label>
+          <select id="filtroTermoPratica">
+            <option value="">Tutte</option>
+            <option value="Avviata">Avviata</option>
+            <option value="Documenti">Documenti</option>
+            <option value="Approvata">Approvata</option>
+            <option value="Erogata">Erogata</option>
+          </select>
+        </div>
+        <div class="row"><label>Filtro fasi cronoprogramma</label>
+          <select id="filtroTermoStep"><option value="">Tutte le fasi</option></select>
+        </div>
+        <div class="row"><label>Esporta / stampa</label>
+          <div class="btnrow">
+            <button type="button" id="btnTermoExportCSV" class="secondary">Esporta CSV</button>
+            <button type="button" id="btnTermoPrint">Stampa / PDF</button>
+          </div>
+        </div>
+        <table id="tblTermo" class="term-table">
+          <thead><tr><th>Pratica</th><th>Stato</th><th>Scadenza</th><th>Avanzamento</th><th>Azioni</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </div>
     </section>
+
+    <dialog id="dlgTermoStep">
+      <form id="formTermoStep" class="dlg dlg-small">
+        <h3 id="dlgTermoStepTitle">Fase cronoprogramma</h3>
+        <div class="row"><label>Descrizione</label><input name="descrizione" id="stepDescrizione" required/></div>
+        <div class="row"><label>Responsabile</label><input name="responsabile" id="stepResponsabile" placeholder="Team o referente"/></div>
+        <div class="row"><label>Data prevista</label><input type="date" name="prevista" id="stepPrevista"/></div>
+        <div class="row"><label>Data effettiva</label><input type="date" name="effettiva" id="stepEffettiva"/></div>
+        <div class="row"><label>Stato</label><select name="stato" id="stepStato"></select></div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="btnCancelTermoStep">Annulla</button>
+          <button type="submit">Salva fase</button>
+        </div>
+      </form>
+    </dialog>
 
     <section data-panel="superadmin" class="panel">
       <h2>SuperAdmin (locale)</h2>
