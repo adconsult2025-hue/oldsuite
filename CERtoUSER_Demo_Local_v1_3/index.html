@@ -326,12 +326,16 @@
       <div class="card">
         <p>Gestione pratiche semplificata (solo locale). Puoi allegare documenti e segnare lo stato pratica.</p>
         <form id="formTermo">
+          <div class="row"><label>Cliente</label><select name="cliente" required>
+            <option value="" selected>Seleziona cliente</option>
+          </select></div>
           <div class="row"><label>Titolo pratica</label><input name="titolo" required/></div>
           <div class="row"><label>Stato</label><select name="stato"><option>Avviata</option><option>Documenti</option><option>Approvata</option><option>Erogata</option></select></div>
           <div class="row"><label>Scadenza</label><input name="scadenza" type="date"/></div>
           <div class="row"><button type="submit">Aggiungi</button></div>
         </form>
-        <table id="tblTermo"><thead><tr><th>Titolo</th><th>Stato</th><th>Scadenza</th></tr></thead><tbody></tbody></table>
+        <div id="termoNotice" class="log" style="display:none"></div>
+        <table id="tblTermo"><thead><tr><th>Cliente</th><th>Titolo</th><th>Stato</th><th>Scadenza</th></tr></thead><tbody></tbody></table>
       </div>
     </section>
 
