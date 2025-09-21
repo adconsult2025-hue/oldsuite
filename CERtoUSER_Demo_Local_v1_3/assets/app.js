@@ -67,6 +67,28 @@
     return pods.map(normalizePodValue).filter(Boolean);
   }
 
+  function normalizePodSource(raw){
+    if (raw == null) return [];
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string'){
+      return raw.split(/\r?\n|[,;]+/g).map(x=>x.trim()).filter(Boolean);
+    }
+    return [raw];
+  }
+
+  function getClientePodsList(cliente){
+    if (!cliente) return [];
+    const aggregated = [];
+    if (Object.prototype.hasOwnProperty.call(cliente, 'pods')){
+      aggregated.push(...normalizePodSource(cliente.pods));
+    }
+    if (Object.prototype.hasOwnProperty.call(cliente, 'pod')){
+      aggregated.push(...normalizePodSource(cliente.pod));
+    }
+    const list = collectPodStrings(aggregated);
+    return Array.from(new Set(list));
+  }
+
   async function loadPodCabinaIndex(){
     if (!podCabinaIndexPromise){
       podCabinaIndexPromise = fetch(CABINA_DATA_URL, { cache: 'no-cache' })
@@ -242,8 +264,7 @@
     tb.innerHTML = '';
     state.clienti.forEach(c=>{
       const tr = document.createElement('tr');
-      const podsSource = Array.isArray(c.pods) ? c.pods : (Array.isArray(c.pod) ? c.pod : []);
-      const podsList = collectPodStrings(podsSource);
+      const podsList = getClientePodsList(c);
       const podsStr = podsList.join('<br/>');
       const cabina = (c.cabina||'').toString().trim();
       tr.innerHTML = `<td>${c.nome}</td><td>${cabina}</td><td>${podsStr}</td>
@@ -321,7 +342,10 @@
       tb.appendChild(tr);
     });
     addSort($('#tblConsumi'));
-    const ul = $('#ulPods'); const podsSource = Array.isArray(c.pods) ? c.pods : (Array.isArray(c.pod) ? c.pod : []); ul.innerHTML = ''; collectPodStrings(podsSource).forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
+    const ul = $('#ulPods');
+    const podsList = getClientePodsList(c);
+    ul.innerHTML = '';
+    podsList.forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
     const ctx = $('#chartCliente');
     if (ctx._chart) { ctx._chart.destroy(); }
     const labels = arr.map(r=>r.mese);
@@ -644,7 +668,8 @@ function renderRiparti(){
       if (filter && !cab.toLowerCase().includes(filter)) return;
       if (!stat[cab]) stat[cab] = { clienti:0, pods:0, consumi:0 };
       stat[cab].clienti += 1;
-      stat[cab].pods += (c.pods||[]).length;
+      const podsList = getClientePodsList(c);
+      stat[cab].pods += podsList.length;
       const arr = state.consumi[c.id]||[];
       const tot = arr.reduce((s,r)=>s+(r.F1+r.F2+r.F3),0);
       stat[cab].consumi += tot;
@@ -967,7 +992,8 @@ async function validateImpiantoBeforeSave(imp){
           const podsArr = Array.isArray(cli.pods) ? cli.pods : [];
           podsArr.push({ id: genPod, tipo:'GEN', note:'Auto-link da Impianto' });
           try{
-            const resolution = await resolveCabinaPrimaria(podsArr);
+            const podsList = getClientePodsList(cli);
+            const resolution = await resolveCabinaPrimaria(podsList);
             if (resolution?.cabina){
               cli.cabina = resolution.cabina;
             }else if (resolution?.conflict || (resolution?.unknown?.length||0)){
