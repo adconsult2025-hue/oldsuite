@@ -20,6 +20,89 @@
     brand: store.get('brand', { logo:null }),
   };
 
+  const CABINA_DATA_URL = '/data/crm/pod_cabine.json';
+  let podCabinaIndexPromise = null;
+
+  function extractPodValue(pod){
+    if (!pod) return '';
+    if (typeof pod === 'string') return pod.trim();
+    if (typeof pod === 'object'){
+      const val = pod.id ?? pod.pod ?? pod.code ?? pod.value ?? pod.numero;
+      return typeof val === 'string' ? val.trim() : String(val||'').trim();
+    }
+    return String(pod||'').trim();
+  }
+
+  function normalizePodValue(pod){
+    const val = extractPodValue(pod);
+    return val ? val.toUpperCase() : '';
+  }
+
+  function collectPodStrings(pods){
+    if (!Array.isArray(pods)) return [];
+    return pods.map(normalizePodValue).filter(Boolean);
+  }
+
+  async function loadPodCabinaIndex(){
+    if (!podCabinaIndexPromise){
+      podCabinaIndexPromise = fetch(CABINA_DATA_URL, { cache: 'no-cache' })
+        .then(res=>{
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then(data=>{
+          let arr = [];
+          if (Array.isArray(data)) arr = data;
+          else if (data && typeof data === 'object'){
+            arr = Object.entries(data).map(([prefix, cabina])=> ({ prefix, cabina }));
+          }
+          const normalized = arr.map(item=>({
+            prefix: normalizePodValue(item?.prefix),
+            cabina: (item?.cabina || '').toString().trim().toUpperCase()
+          })).filter(item=> item.prefix && item.cabina);
+          normalized.sort((a,b)=> b.prefix.length - a.prefix.length || a.prefix.localeCompare(b.prefix));
+          return normalized;
+        })
+        .catch(err=>{
+          console.warn('Impossibile caricare la mappa POD→Cabina', err);
+          podCabinaIndexPromise = null;
+          throw err;
+        });
+    }
+    return podCabinaIndexPromise;
+  }
+
+  async function resolveCabinaPrimaria(pods){
+    const list = collectPodStrings(pods);
+    const matches = [];
+    const unknown = [];
+    if (!list.length){
+      return { cabina:null, matches, unknown, conflict:false, pods:list };
+    }
+    let mapping = [];
+    try{
+      mapping = await loadPodCabinaIndex();
+    }catch(err){
+      console.warn('Errore caricamento mappa cabine', err);
+      return { cabina:null, matches, unknown: list.slice(), conflict:false, pods:list, error:err };
+    }
+    if (!mapping.length){
+      return { cabina:null, matches, unknown: list.slice(), conflict:false, pods:list, error:'mapping-empty' };
+    }
+    list.forEach(pod=>{
+      const entry = mapping.find(item=> pod.startsWith(item.prefix));
+      if (entry){
+        matches.push({ pod, prefix: entry.prefix, cabina: entry.cabina });
+      }else{
+        unknown.push(pod);
+      }
+    });
+    const cabinaSet = new Set(matches.map(m=>m.cabina));
+    const cabina = cabinaSet.size === 1 ? (matches[0]?.cabina ?? null) : null;
+    const conflict = cabinaSet.size > 1;
+    return { cabina, matches, unknown, conflict, pods:list };
+  }
+
   $all('header .tabs button').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       $all('header .tabs button').forEach(b=>b.classList.remove('active'));
@@ -63,22 +146,70 @@
   $('#defIncentivo').value = state.defaults.incentivo;
   $('#defPUN').value = state.defaults.pun;
 
-  $('#formCliente')?.addEventListener('submit', (e)=>{
+  function showClienteCabinaFeedback(type, message){
+    const form = $('#formCliente');
+    if (!form) return;
+    let box = form.querySelector('[data-cabina-feedback]');
+    if (!box){
+      box = document.createElement('div');
+      box.dataset.cabinaFeedback = 'true';
+      box.classList.add('log');
+      box.style.marginTop = '8px';
+      form.appendChild(box);
+    }
+    const palette = { success:'#bbf7d0', warn:'#fcd34d', error:'#fca5a5' };
+    box.textContent = message || '';
+    box.style.color = palette[type] || '';
+  }
+
+  $('#formCliente')?.addEventListener('submit', async (e)=>{
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const form = e.target;
+    const fd = new FormData(form);
+    const cabinaInput = form.querySelector('input[name="cabina"]');
+    const manualCabina = (fd.get('cabina')||'').toString().trim().toUpperCase();
+    const podsInput = (fd.get('pods')||'').toString().split('\n').map(x=>x.trim()).filter(Boolean);
+    const pods = collectPodStrings(podsInput);
+    let cabina = manualCabina;
+    let resolution = null;
+    if (pods.length){
+      try{
+        resolution = await resolveCabinaPrimaria(pods);
+      }catch(err){
+        console.warn('Errore risoluzione cabina primaria', err);
+        resolution = { cabina:null, unknown:pods.slice(), conflict:false, error:err };
+      }
+      if (resolution?.cabina){
+        cabina = resolution.cabina;
+        if (cabinaInput) cabinaInput.value = cabina;
+        showClienteCabinaFeedback('success', `Cabina primaria rilevata automaticamente: ${cabina}.`);
+      }else if (resolution?.conflict){
+        showClienteCabinaFeedback('warn', 'Attenzione: i POD indicati appartengono a cabine diverse. Verifica e inserisci manualmente.');
+      }else if ((resolution?.unknown?.length||0) === pods.length){
+        showClienteCabinaFeedback('warn', 'Nessuna corrispondenza trovata per i POD inseriti. Compila la cabina manualmente.');
+      }else if ((resolution?.unknown?.length||0) > 0){
+        showClienteCabinaFeedback('warn', 'Alcuni POD non sono riconosciuti. Verifica la cabina primaria.');
+      }else if (resolution?.error){
+        showClienteCabinaFeedback('warn', 'Servizio di risoluzione cabina non disponibile. Inserisci la cabina manualmente.');
+      }
+    }else if (!manualCabina){
+      showClienteCabinaFeedback('warn', 'Inserisci almeno un POD per la risoluzione automatica oppure indica la cabina manualmente.');
+    }else{
+      showClienteCabinaFeedback('success', `Cabina impostata manualmente: ${manualCabina}.`);
+    }
     const cliente = {
       id: crypto.randomUUID(),
-      nome: fd.get('nome').trim(),
-      email: fd.get('email').trim(),
-      tel: fd.get('tel').trim(),
-      cfpi: fd.get('cfpi').trim(),
-      cabina: fd.get('cabina').trim(),
-      pods: fd.get('pods').split('\n').map(x=>x.trim()).filter(Boolean)
+      nome: (fd.get('nome')||'').toString().trim(),
+      email: (fd.get('email')||'').toString().trim(),
+      tel: (fd.get('tel')||'').toString().trim(),
+      cfpi: (fd.get('cfpi')||'').toString().trim(),
+      cabina,
+      pods
     };
     state.clienti.push(cliente);
     store.set('clienti', state.clienti);
     renderClienti();
-    e.target.reset();
+    form.reset();
   });
 
   function renderClienti(){
@@ -87,8 +218,11 @@
     tb.innerHTML = '';
     state.clienti.forEach(c=>{
       const tr = document.createElement('tr');
-      const podsStr = c.pods?.join('<br/>') || '';
-      tr.innerHTML = `<td>${c.nome}</td><td>${c.cabina||''}</td><td>${podsStr}</td>
+      const podsSource = Array.isArray(c.pods) ? c.pods : (Array.isArray(c.pod) ? c.pod : []);
+      const podsList = collectPodStrings(podsSource);
+      const podsStr = podsList.join('<br/>');
+      const cabina = (c.cabina||'').toString().trim();
+      tr.innerHTML = `<td>${c.nome}</td><td>${cabina}</td><td>${podsStr}</td>
         <td>
           <button class="secondary" data-open="${c.id}">Apri cliente</button>
           <button class="secondary" data-remove="${c.id}">Elimina</button>
@@ -111,6 +245,7 @@
       });
     });
     addSort($('#tblClienti'));
+    renderCabine();
     refreshSelects();
   }
   renderClienti();
@@ -162,7 +297,7 @@
       tb.appendChild(tr);
     });
     addSort($('#tblConsumi'));
-    const ul = $('#ulPods'); ul.innerHTML = ''; (c.pods||[]).forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
+    const ul = $('#ulPods'); const podsSource = Array.isArray(c.pods) ? c.pods : (Array.isArray(c.pod) ? c.pod : []); ul.innerHTML = ''; collectPodStrings(podsSource).forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
     const ctx = $('#chartCliente');
     if (ctx._chart) { ctx._chart.destroy(); }
     const labels = arr.map(r=>r.mese);
@@ -233,7 +368,7 @@
     });
     addSort($('#tblImpianti'));
   }
-  $('#formImpianto')?.addEventListener('submit', (e)=>{
+  $('#formImpianto')?.addEventListener('submit', async (e)=>{
     e.preventDefault();
     const fd = new FormData(e.target);
     const imp = {
@@ -255,7 +390,7 @@
       lat: parseFloat(fd.get('lat'))||null,
       lng: parseFloat(fd.get('lng'))||null,
     };
-    if(!validateImpiantoBeforeSave(imp)) return; if(!validateImpiantoBeforeSave(imp)) return; state.impianti.push(imp); try{ seedImpChecklist(imp.id); }catch(e){} store.set('impianti', state.impianti);
+    if(!(await validateImpiantoBeforeSave(imp))) return; state.impianti.push(imp); try{ seedImpChecklist(imp.id); }catch(e){} store.set('impianti', state.impianti);
     e.target.reset(); renderImpiantiTable();
   const selProd = document.querySelector('#formImpianto select[name="clienteProd"]'); if (selProd){ selProd.innerHTML = state.clienti.map(c=>`<option value="${c.id}">${c.nome}</option>`).join(''); } renderImpiantiMap(); renderRiparti();
   });
@@ -716,22 +851,36 @@ function renderChecklist(){
   sel.onchange = () => renderChecklist(); renderImpChecklist();
 }
 
-function validateImpiantoBeforeSave(imp){
+async function validateImpiantoBeforeSave(imp){
   // POD required & unique per impianto
   if(!imp.genPod){ alert('POD di generazione obbligatorio'); return false; }
-  const dup = state.impianti.some(x=> x.id!==imp.id && x.genPod && x.genPod.toUpperCase()===imp.genPod.toUpperCase());
+  const genPod = normalizePodValue(imp.genPod);
+  imp.genPod = genPod;
+  const dup = state.impianti.some(x=> x.id!==imp.id && x.genPod && normalizePodValue(x.genPod)===genPod);
   if(dup){ alert('Esiste già un impianto con questo POD di generazione'); return false; }
   // Ensure client has this POD in CRM
   if(imp.clienteId){
     const cli = state.clienti.find(c=>c.id===imp.clienteId);
     if (cli){
-      const pods = cli.pods || cli.pod || [];
-      const has = Array.isArray(pods) && pods.some(p=> (p.id||p).toString().toUpperCase()===imp.genPod.toUpperCase());
-      if(!has){
+      let targetPods = Array.isArray(cli.pods) ? cli.pods : (Array.isArray(cli.pod) ? cli.pod.slice() : []);
+      const has = Array.isArray(targetPods) && targetPods.some(p=> normalizePodValue(p) === genPod);
+      if(!has && genPod){
         if(confirm('Aggiungere il POD al cliente selezionato?')){
-          if(!cli.pods) cli.pods = Array.isArray(cli.pod)? cli.pod : [];
-          cli.pods.push({ id: imp.genPod, tipo:'GEN', note:'Auto-link da Impianto' });
+          if(!Array.isArray(cli.pods)) cli.pods = targetPods;
+          const podsArr = Array.isArray(cli.pods) ? cli.pods : [];
+          podsArr.push({ id: genPod, tipo:'GEN', note:'Auto-link da Impianto' });
+          try{
+            const resolution = await resolveCabinaPrimaria(podsArr);
+            if (resolution?.cabina){
+              cli.cabina = resolution.cabina;
+            }else if (resolution?.conflict || (resolution?.unknown?.length||0)){
+              console.warn('Cabina primaria non determinata automaticamente per il cliente', cli.nome, resolution);
+            }
+          }catch(err){
+            console.warn('Errore durante il ricalcolo della cabina primaria del cliente', err);
+          }
           store.set('clienti', state.clienti);
+          renderClienti();
         }
       }
     }
