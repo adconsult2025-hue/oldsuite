@@ -6,13 +6,37 @@
     set(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
   };
 
+  const TERMO_UNASSIGNED_ID = '__unassigned__';
+  const TERMO_UNASSIGNED_LABEL = 'Non assegnato';
+  function normalizeTermoState(raw){
+    const termo = {};
+    let migrated = false;
+    if (Array.isArray(raw)){
+      termo[TERMO_UNASSIGNED_ID] = raw.slice();
+      migrated = raw.length>0;
+    }else if (raw && typeof raw === 'object'){
+      Object.entries(raw).forEach(([clientId, pratiche])=>{
+        termo[clientId] = Array.isArray(pratiche) ? pratiche : [];
+      });
+    }
+    if (!termo[TERMO_UNASSIGNED_ID]) termo[TERMO_UNASSIGNED_ID] = [];
+    return { termo, migrated };
+  }
+  const termoRaw = store.get('termo', {});
+  const { termo: normalizedTermo, migrated: termoMigrated } = normalizeTermoState(termoRaw);
+  const termoHasUnassignedKey = termoRaw && typeof termoRaw === 'object' && !Array.isArray(termoRaw)
+    && Object.prototype.hasOwnProperty.call(termoRaw, TERMO_UNASSIGNED_ID);
+  if (termoMigrated || !termoHasUnassignedKey){
+    store.set('termo', normalizedTermo);
+  }
+
   const state = {
     clienti: store.get('clienti', []),
     consumi: store.get('consumi', {}),
     cer: store.get('cer', []),
     impianti: store.get('impianti', []),
     partecipanti: store.get('partecipanti', []),
-    termo: store.get('termo', []),
+    termo: normalizedTermo,
     checklists: store.get('checklists', {}),
     impChecklists: store.get('impChecklists', {}),
     econ: store.get('econ', { incentivo: 0.132, pun: 0.098, c1:0.120, c2:0.008, c3:0.004 }),
@@ -354,6 +378,33 @@
     if (selCER2){ selCER2.innerHTML = ''; state.cer.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nome; selCER2.appendChild(o); }); }
     const selCl = $('#formPartecipante select[name="cliente"]');
     if (selCl){ selCl.innerHTML = ''; state.clienti.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nome; selCl.appendChild(o); }); }
+    const selTermo = $('#formTermo select[name="cliente"]');
+    if (selTermo){
+      const prev = selTermo.value;
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Seleziona cliente';
+      placeholder.selected = true;
+      placeholder.defaultSelected = true;
+      selTermo.innerHTML = '';
+      selTermo.appendChild(placeholder);
+      const optUnassigned = document.createElement('option');
+      optUnassigned.value = TERMO_UNASSIGNED_ID;
+      optUnassigned.textContent = TERMO_UNASSIGNED_LABEL;
+      selTermo.appendChild(optUnassigned);
+      const hasUnassigned = (state.termo[TERMO_UNASSIGNED_ID]||[]).length>0;
+      optUnassigned.disabled = !hasUnassigned;
+      optUnassigned.hidden = !hasUnassigned;
+      state.clienti.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nome; selTermo.appendChild(o); });
+      if (prev && (prev===TERMO_UNASSIGNED_ID || state.clienti.some(c=>c.id===prev))){
+        placeholder.selected = false;
+        selTermo.value = prev;
+      }else if (hasUnassigned){
+        placeholder.selected = false;
+        selTermo.value = TERMO_UNASSIGNED_ID;
+      }
+      renderTermo();
+    }
   }
   refreshSelects();
 
@@ -642,14 +693,60 @@ function renderRiparti(){
   $('#formTermo')?.addEventListener('submit', (e)=>{
     e.preventDefault();
     const fd = new FormData(e.target);
+    const clientId = fd.get('cliente');
+    if (!clientId){
+      alert('Seleziona un cliente');
+      return;
+    }
+    if (clientId===TERMO_UNASSIGNED_ID){
+      alert('Seleziona un cliente per salvare la pratica');
+      return;
+    }
     const pr = { id: crypto.randomUUID(), titolo: fd.get('titolo'), stato: fd.get('stato'), scadenza: fd.get('scadenza') };
-    state.termo.push(pr); store.set('termo', state.termo); e.target.reset(); renderTermo();
+    if (!state.termo[clientId]) state.termo[clientId] = [];
+    state.termo[clientId].push(pr);
+    store.set('termo', state.termo);
+    e.target.reset();
+    const selCliente = $('#formTermo select[name="cliente"]');
+    if (selCliente){ selCliente.value = clientId; }
+    renderTermo();
   });
   function renderTermo(){
     const tb = $('#tblTermo tbody'); if (!tb) return;
     tb.innerHTML='';
-    state.termo.forEach(t=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${t.titolo}</td><td>${t.stato}</td><td>${t.scadenza||''}</td>`; tb.appendChild(tr); });
+    const selCliente = $('#formTermo select[name="cliente"]');
+    const selectedId = selCliente?.value;
+    const clientiMap = new Map(state.clienti.map(c=>[c.id, c.nome]));
+    clientiMap.set(TERMO_UNASSIGNED_ID, TERMO_UNASSIGNED_LABEL);
+    let rows = 0;
+    const entries = (selectedId && selectedId!=='') ? [[selectedId, state.termo[selectedId]||[]]] : Object.entries(state.termo);
+    entries.forEach(([clientId, pratiche])=>{
+      (pratiche||[]).forEach(pr=>{
+        rows++;
+        const tr = document.createElement('tr');
+        const nomeCliente = clientiMap.get(clientId) || TERMO_UNASSIGNED_LABEL;
+        tr.innerHTML = `<td>${nomeCliente}</td><td>${pr.titolo}</td><td>${pr.stato}</td><td>${pr.scadenza||''}</td>`;
+        tb.appendChild(tr);
+      });
+    });
+    if (!rows){
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="4" class="muted">Nessuna pratica</td>';
+      tb.appendChild(tr);
+    }
+    const notice = $('#termoNotice');
+    if (notice){
+      const hasUnassigned = (state.termo[TERMO_UNASSIGNED_ID]||[]).length>0;
+      if (hasUnassigned){
+        notice.textContent = `Le pratiche esistenti sono state spostate in "${TERMO_UNASSIGNED_LABEL}". Seleziona il cliente corretto dal menu per riallinearle.`;
+        notice.style.display = 'block';
+      }else{
+        notice.textContent = '';
+        notice.style.display = 'none';
+      }
+    }
   }
+  $('#formTermo select[name="cliente"]')?.addEventListener('change', renderTermo);
   renderTermo();
 
   function updateHeroKPI(){
