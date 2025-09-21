@@ -20,6 +20,13 @@
     brand: store.get('brand', { logo:null }),
   };
 
+  const STEP_STATUS = ['Pianificata','In corso','Completata','In ritardo'];
+  let editingTermoId = null;
+  let editingTermoStepId = null;
+  let currentTermoSteps = [];
+
+  state.termo = (state.termo||[]).map(normalizeTermoPratica);
+
   $all('header .tabs button').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       $all('header .tabs button').forEach(b=>b.classList.remove('active'));
@@ -504,18 +511,420 @@ function renderRiparti(){
     }catch(err){ console.error(err); $('#docLog').textContent = 'Errore generazione documento.'; }
   });
 
-  $('#formTermo')?.addEventListener('submit', (e)=>{
+  initTermo();
+
+  function initTermo(){
+    const form = $('#formTermo');
+    if (!form) return;
+
+    const stepStatusSelect = $('#stepStato');
+    if (stepStatusSelect){
+      stepStatusSelect.innerHTML = STEP_STATUS.map(st=>`<option value="${st}">${st}</option>`).join('');
+    }
+    const filtroStep = $('#filtroTermoStep');
+    if (filtroStep && !filtroStep.dataset.ready){
+      filtroStep.innerHTML = `<option value="">Tutte le fasi</option>` + STEP_STATUS.map(st=>`<option value="${st}">${st}</option>`).join('');
+      filtroStep.dataset.ready = 'true';
+    }
+
+    form.addEventListener('submit', handleTermoSubmit);
+    $('#btnTermoReset')?.addEventListener('click', ()=> resetTermoForm(true));
+    $('#btnAddTermoStep')?.addEventListener('click', ()=> openTermoStepDialog());
+    $('#btnCancelTermoStep')?.addEventListener('click', ()=> closeTermoStepDialog());
+    $('#formTermoStep')?.addEventListener('submit', handleTermoStepSubmit);
+    $('#filtroTermoPratica')?.addEventListener('change', renderTermo);
+    $('#filtroTermoStep')?.addEventListener('change', renderTermo);
+    $('#btnTermoExportCSV')?.addEventListener('click', exportTermoCSV);
+    $('#btnTermoPrint')?.addEventListener('click', printTermo);
+
+    resetTermoForm(true);
+    renderTermo();
+  }
+
+  function handleTermoSubmit(e){
+    e.preventDefault();
+    const form = e.target;
+    const fd = new FormData(form);
+    const titolo = (fd.get('titolo')||'').trim();
+    if (!titolo){
+      alert('Inserisci un titolo per la pratica.');
+      return;
+    }
+    const pratica = normalizeTermoPratica({
+      id: editingTermoId || crypto.randomUUID(),
+      titolo,
+      stato: (fd.get('stato')||'Avviata'),
+      scadenza: fd.get('scadenza')||'',
+      steps: currentTermoSteps.map(step=>({ ...step }))
+    });
+    const idx = state.termo.findIndex(p=>p.id===pratica.id);
+    if (idx>=0){
+      state.termo[idx] = pratica;
+    } else {
+      state.termo.push(pratica);
+    }
+    persistTermo();
+    form.reset();
+    resetTermoForm(false);
+    renderTermo();
+  }
+
+  function resetTermoForm(resetFields){
+    const form = $('#formTermo');
+    if (!form) return;
+    if (resetFields) form.reset();
+    editingTermoId = null;
+    editingTermoStepId = null;
+    currentTermoSteps = [];
+    updateTermoFormLabels();
+    renderTermoStepsEditor();
+  }
+
+  function updateTermoFormLabels(){
+    const info = $('#termFormInfo');
+    if (info){
+      if (editingTermoId){
+        const pratica = state.termo.find(p=>p.id===editingTermoId);
+        const titolo = pratica?.titolo ? pratica.titolo : 'pratica selezionata';
+        info.textContent = `Modifica pratica: ${titolo}. Ricordati di salvare per confermare le modifiche.`;
+      } else {
+        info.textContent = 'Creazione nuova pratica.';
+      }
+    }
+    const submitBtn = $('#btnTermoSave');
+    if (submitBtn){
+      submitBtn.textContent = editingTermoId ? 'Aggiorna pratica' : 'Salva pratica';
+    }
+  }
+
+  function renderTermoStepsEditor(){
+    const tbody = $('#tblTermoSteps tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    if (!currentTermoSteps.length){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="6" class="muted text-xs">Nessuna fase impostata.</td>`;
+      tbody.appendChild(tr);
+    } else {
+      currentTermoSteps.forEach((step, idx)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHTML(step.descrizione||'')}</td>
+          <td>${step.responsabile ? escapeHTML(step.responsabile) : '—'}</td>
+          <td>${step.prevista ? escapeHTML(formatDate(step.prevista)) : '—'}</td>
+          <td>${step.effettiva ? escapeHTML(formatDate(step.effettiva)) : '—'}</td>
+          <td><span class="status-chip" data-status="${escapeHTML(step.stato)}">${escapeHTML(step.stato)}</span></td>
+          <td>
+            <div class="btnrow">
+              <button type="button" class="secondary" data-move="up" data-index="${idx}" title="Sposta su"${idx===0?' disabled':''}>↑</button>
+              <button type="button" class="secondary" data-move="down" data-index="${idx}" title="Sposta giù"${idx===currentTermoSteps.length-1?' disabled':''}>↓</button>
+              <button type="button" class="secondary" data-edit="${step.id}">Modifica</button>
+              <button type="button" class="secondary" data-delete="${step.id}">Elimina</button>
+            </div>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    const summary = $('#termStepSummary');
+    if (summary){
+      if (!currentTermoSteps.length){
+        summary.textContent = 'Nessuna fase impostata.';
+      } else if (currentTermoSteps.length === 1){
+        summary.textContent = '1 fase pianificata.';
+      } else {
+        summary.textContent = `${currentTermoSteps.length} fasi pianificate.`;
+      }
+    }
+    tbody.querySelectorAll('button[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=> openTermoStepDialog(btn.dataset.edit));
+    });
+    tbody.querySelectorAll('button[data-delete]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if (!confirm('Eliminare la fase selezionata?')) return;
+        const id = btn.dataset.delete;
+        currentTermoSteps = currentTermoSteps.filter(step=>step.id!==id);
+        renderTermoStepsEditor();
+      });
+    });
+    tbody.querySelectorAll('button[data-move]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const index = parseInt(btn.dataset.index, 10);
+        if (Number.isNaN(index)) return;
+        const target = btn.dataset.move==='up' ? index-1 : index+1;
+        if (target<0 || target>=currentTermoSteps.length) return;
+        const [item] = currentTermoSteps.splice(index, 1);
+        currentTermoSteps.splice(target, 0, item);
+        renderTermoStepsEditor();
+      });
+    });
+  }
+
+  function openTermoStepDialog(stepId){
+    const dlg = $('#dlgTermoStep');
+    const form = $('#formTermoStep');
+    if (!dlg || !form) return;
+    editingTermoStepId = stepId || null;
+    form.reset();
+    const titleEl = $('#dlgTermoStepTitle');
+    if (titleEl) titleEl.textContent = stepId ? 'Modifica fase' : 'Nuova fase';
+    const statusSelect = $('#stepStato');
+    if (statusSelect && statusSelect.options.length){
+      statusSelect.value = STEP_STATUS[0] || statusSelect.options[0].value;
+    }
+    if (stepId){
+      const step = currentTermoSteps.find(s=>s.id===stepId);
+      if (step){
+        $('#stepDescrizione').value = step.descrizione||'';
+        $('#stepResponsabile').value = step.responsabile||'';
+        $('#stepPrevista').value = step.prevista||'';
+        $('#stepEffettiva').value = step.effettiva||'';
+        if (statusSelect){
+          statusSelect.value = STEP_STATUS.includes(step.stato) ? step.stato : (STEP_STATUS[0]||'');
+        }
+      }
+    }
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open','');
+  }
+
+  function closeTermoStepDialog(){
+    const dlg = $('#dlgTermoStep');
+    const form = $('#formTermoStep');
+    editingTermoStepId = null;
+    if (form) form.reset();
+    if (!dlg) return;
+    if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  function handleTermoStepSubmit(e){
     e.preventDefault();
     const fd = new FormData(e.target);
-    const pr = { id: crypto.randomUUID(), titolo: fd.get('titolo'), stato: fd.get('stato'), scadenza: fd.get('scadenza') };
-    state.termo.push(pr); store.set('termo', state.termo); e.target.reset(); renderTermo();
-  });
-  function renderTermo(){
-    const tb = $('#tblTermo tbody'); if (!tb) return;
-    tb.innerHTML='';
-    state.termo.forEach(t=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${t.titolo}</td><td>${t.stato}</td><td>${t.scadenza||''}</td>`; tb.appendChild(tr); });
+    const data = normalizeTermoStep({
+      id: editingTermoStepId || crypto.randomUUID(),
+      descrizione: fd.get('descrizione'),
+      responsabile: fd.get('responsabile'),
+      prevista: fd.get('prevista'),
+      effettiva: fd.get('effettiva'),
+      stato: fd.get('stato')
+    });
+    const idx = currentTermoSteps.findIndex(step=>step.id===data.id);
+    if (idx>=0){
+      currentTermoSteps[idx] = data;
+    } else {
+      currentTermoSteps.push(data);
+    }
+    editingTermoStepId = null;
+    renderTermoStepsEditor();
+    closeTermoStepDialog();
   }
-  renderTermo();
+
+  function loadTermoForEdit(id){
+    const form = $('#formTermo');
+    if (!form) return;
+    const pratica = state.termo.find(p=>p.id===id);
+    if (!pratica) return;
+    editingTermoId = pratica.id;
+    editingTermoStepId = null;
+    currentTermoSteps = pratica.steps.map(step=>({ ...step }));
+    if (form.elements['titolo']) form.elements['titolo'].value = pratica.titolo || '';
+    if (form.elements['stato']) form.elements['stato'].value = pratica.stato || 'Avviata';
+    if (form.elements['scadenza']) form.elements['scadenza'].value = pratica.scadenza || '';
+    updateTermoFormLabels();
+    renderTermoStepsEditor();
+    form.scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  function deleteTermo(id){
+    if (!id) return;
+    const pratica = state.termo.find(p=>p.id===id);
+    const titolo = pratica?.titolo || 'questa pratica';
+    if (!confirm(`Eliminare ${titolo}?`)) return;
+    state.termo = state.termo.filter(p=>p.id!==id);
+    persistTermo();
+    if (editingTermoId === id){
+      resetTermoForm(true);
+    }
+    renderTermo();
+  }
+
+  function renderTermo(){
+    const tbody = $('#tblTermo tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    state.termo = state.termo.map(normalizeTermoPratica);
+    const filtroPratica = $('#filtroTermoPratica')?.value || '';
+    const filtroStep = $('#filtroTermoStep')?.value || '';
+    const columnCount = $('#tblTermo thead')?.querySelectorAll('th').length || 5;
+    let rendered = 0;
+    state.termo.forEach(pratica=>{
+      if (filtroPratica && pratica.stato !== filtroPratica) return;
+      const visibleSteps = filtroStep ? pratica.steps.filter(step=>step.stato === filtroStep) : pratica.steps;
+      const filteredOut = filtroStep && pratica.steps.length>0 && visibleSteps.length===0;
+      const stepsToShow = filteredOut ? [] : visibleSteps;
+      const total = pratica.steps.length;
+      const completed = pratica.steps.filter(step=>step.stato === 'Completata').length;
+      const perc = total ? Math.round((completed/total)*100) : 0;
+      const tr = document.createElement('tr');
+      tr.classList.add('term-practice-row');
+      tr.innerHTML = `
+        <td><div class="practice-title">${escapeHTML(pratica.titolo||'')}</div></td>
+        <td><span class="status-chip" data-status="${escapeHTML(pratica.stato||'')}">${escapeHTML(pratica.stato||'')}</span></td>
+        <td>${pratica.scadenza ? escapeHTML(formatDate(pratica.scadenza)) : '—'}</td>
+        <td>${total ? `<div class="progress-track"><div class="progress-value" style="width:${perc}%"></div></div><div class="progress-label">${completed}/${total} completate (${perc}%)</div>` : '<span class="muted text-xs">Nessuna fase</span>'}</td>
+        <td><div class="btnrow"><button type="button" class="secondary" data-edit="${pratica.id}">Modifica</button><button type="button" class="secondary" data-delete="${pratica.id}">Elimina</button></div></td>`;
+      tbody.appendChild(tr);
+      const stepsRow = document.createElement('tr');
+      stepsRow.classList.add('term-steps-row');
+      const stepsCell = document.createElement('td');
+      stepsCell.colSpan = columnCount;
+      stepsCell.innerHTML = renderTermoStepsList(stepsToShow, total===0, filteredOut);
+      stepsRow.appendChild(stepsCell);
+      tbody.appendChild(stepsRow);
+      rendered++;
+    });
+    if (!rendered){
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = columnCount;
+      td.className = 'muted text-xs';
+      td.textContent = 'Nessuna pratica trovata.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+    tbody.querySelectorAll('button[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=> loadTermoForEdit(btn.dataset.edit));
+    });
+    tbody.querySelectorAll('button[data-delete]').forEach(btn=>{
+      btn.addEventListener('click', ()=> deleteTermo(btn.dataset.delete));
+    });
+  }
+
+  function renderTermoStepsList(steps, empty, filteredOut){
+    if (empty){
+      return '<div class="muted text-xs">Cronoprogramma non impostato.</div>';
+    }
+    if (filteredOut){
+      return '<div class="muted text-xs">Nessuna fase corrisponde al filtro selezionato.</div>';
+    }
+    if (!steps.length){
+      return '<div class="muted text-xs">Nessuna fase disponibile.</div>';
+    }
+    return `<ul class="steps-list">${steps.map(step=>`<li><div class="step-head"><span class="status-chip" data-status="${escapeHTML(step.stato)}">${escapeHTML(step.stato)}</span><span class="step-title">${escapeHTML(step.descrizione||'')}</span></div><div class="step-meta"><span>Responsabile: ${step.responsabile ? escapeHTML(step.responsabile) : '—'}</span><span>Prevista: ${escapeHTML(formatDate(step.prevista))}</span><span>Effettiva: ${escapeHTML(formatDate(step.effettiva))}</span></div></li>`).join('')}</ul>`;
+  }
+
+  function persistTermo(){
+    state.termo = state.termo.map(normalizeTermoPratica);
+    const payload = state.termo.map(pratica=>({ ...pratica, steps: pratica.steps.map(step=>({ ...step })) }));
+    store.set('termo', payload);
+  }
+
+  function exportTermoCSV(){
+    if (!state.termo.length){
+      alert('Nessuna pratica da esportare.');
+      return;
+    }
+    const pratiche = state.termo.map(normalizeTermoPratica);
+    const headers = ['Pratica','Stato pratica','Scadenza','Fase','Responsabile','Data prevista','Data effettiva','Stato fase'];
+    const lines = [headers.map(csvEscape).join(';')];
+    pratiche.forEach(pr=>{
+      const steps = pr.steps.length ? pr.steps : [null];
+      steps.forEach(step=>{
+        lines.push([
+          csvEscape(pr.titolo||''),
+          csvEscape(pr.stato||''),
+          csvEscape(formatDateForCSV(pr.scadenza)),
+          csvEscape(step?.descrizione || ''),
+          csvEscape(step?.responsabile || ''),
+          csvEscape(formatDateForCSV(step?.prevista)),
+          csvEscape(formatDateForCSV(step?.effettiva)),
+          csvEscape(step?.stato || '')
+        ].join(';'));
+      });
+    });
+    downloadText('cronoprogramma_termo.csv', lines.join('\n'));
+  }
+
+  function printTermo(){
+    if (!state.termo.length){
+      alert('Nessuna pratica da stampare.');
+      return;
+    }
+    const pratiche = state.termo.map(normalizeTermoPratica);
+    const sections = pratiche.map(pr=>{
+      const total = pr.steps.length;
+      const completed = pr.steps.filter(step=>step.stato==='Completata').length;
+      const perc = total ? Math.round((completed/total)*100) : 0;
+      const rows = pr.steps.length ? pr.steps.map(step=>`<tr><td>${escapeHTML(step.descrizione||'')}</td><td>${escapeHTML(step.responsabile||'')}</td><td>${escapeHTML(formatDate(step.prevista))}</td><td>${escapeHTML(formatDate(step.effettiva))}</td><td>${escapeHTML(step.stato||'')}</td></tr>`).join('') : '<tr><td colspan="5">Cronoprogramma non impostato.</td></tr>';
+      return `<section><h2>${escapeHTML(pr.titolo||'')}</h2><p class="small">Stato pratica: ${escapeHTML(pr.stato||'')} • Scadenza: ${escapeHTML(formatDate(pr.scadenza))} • Avanzamento: ${completed}/${total} (${perc}%)</p><table><thead><tr><th>Fase</th><th>Responsabile</th><th>Prevista</th><th>Effettiva</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    }).join('');
+    const html = `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"/><title>Cronoprogramma Termo</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111;background:#fff;}h1{font-size:22px;margin-bottom:16px;}h2{font-size:18px;margin:24px 0 8px;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;}th{background:#f4f6f8;}section{page-break-inside:avoid;margin-bottom:18px;}p.small{color:#555;font-size:12px;margin:0 0 6px;}</style></head><body><h1>Cronoprogramma pratiche Termo</h1>${sections}<script>window.addEventListener('load',()=>{window.print();});</script></body></html>`;
+    const w = window.open('', '_blank', 'noopener');
+    if (!w){
+      alert('Impossibile aprire la finestra di stampa.');
+      return;
+    }
+    w.document.write(html);
+    w.document.close();
+  }
+
+  function formatDate(value){
+    if (!value) return '—';
+    try{
+      const d = new Date(value);
+      if (!Number.isNaN(d.getTime())){
+        return d.toLocaleDateString('it-IT');
+      }
+    }catch(err){ /* ignore */ }
+    return String(value);
+  }
+
+  function formatDateForCSV(value){
+    const formatted = formatDate(value);
+    return formatted === '—' ? '' : formatted;
+  }
+
+  function csvEscape(val){
+    const str = String(val ?? '');
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+
+  function escapeHTML(str){
+    return String(str ?? '').replace(/[&<>"']/g, ch=>({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    }[ch]||ch));
+  }
+
+  function normalizeTermoStep(step){
+    const stato = STEP_STATUS.includes(step?.stato) ? step.stato : STEP_STATUS[0];
+    const rawPrevista = step?.prevista ?? step?.dataPrevista ?? '';
+    const rawEffettiva = step?.effettiva ?? step?.dataEffettiva ?? '';
+    return {
+      id: step?.id || crypto.randomUUID(),
+      descrizione: (step?.descrizione ?? step?.description ?? '').toString().trim(),
+      responsabile: (step?.responsabile ?? '').toString().trim(),
+      prevista: rawPrevista ? rawPrevista.toString().trim() : '',
+      effettiva: rawEffettiva ? rawEffettiva.toString().trim() : '',
+      stato
+    };
+  }
+
+  function normalizeTermoPratica(pr){
+    if (!pr) return { id: crypto.randomUUID(), titolo:'', stato:'Avviata', scadenza:'', steps: [] };
+    const titolo = (pr.titolo ?? pr.nome ?? '').toString().trim();
+    const stato = (pr.stato ?? 'Avviata').toString().trim() || 'Avviata';
+    const scadenza = (pr.scadenza ?? pr.data ?? '').toString().trim();
+    const steps = Array.isArray(pr.steps) ? pr.steps.map(normalizeTermoStep) : [];
+    return {
+      id: pr.id || pr.praticaId || crypto.randomUUID(),
+      titolo,
+      stato,
+      scadenza,
+      steps
+    };
+  }
 
   function updateHeroKPI(){
     const totals = state.cer.reduce((agg, c)=>{
