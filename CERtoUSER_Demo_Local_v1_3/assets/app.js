@@ -208,6 +208,163 @@
     box.style.color = palette[type] || '';
   }
 
+  const dlgCliente = $('#dlgCliente');
+  const clienteFieldEls = dlgCliente ? $all('[data-cliente-field]', dlgCliente) : [];
+  const btnClienteEdit = $('#btnClienteEdit');
+  const btnClienteCancel = $('#btnClienteCancel');
+  const btnClienteSave = $('#btnClienteSave');
+  const clienteFeedbackBox = $('#clienteEditFeedback');
+  let clienteEditingId = null;
+  let clienteFeedbackTimer = null;
+
+  function clearClienteEditFeedback(){
+    if (clienteFeedbackTimer){
+      clearTimeout(clienteFeedbackTimer);
+      clienteFeedbackTimer = null;
+    }
+    if (clienteFeedbackBox){
+      clienteFeedbackBox.style.display = 'none';
+      clienteFeedbackBox.textContent = '';
+    }
+  }
+
+  function showClienteEditFeedback(type, message){
+    if (!clienteFeedbackBox) return;
+    if (clienteFeedbackTimer){
+      clearTimeout(clienteFeedbackTimer);
+      clienteFeedbackTimer = null;
+    }
+    const palette = { success:'#bbf7d0', warn:'#fcd34d', error:'#fca5a5' };
+    clienteFeedbackBox.textContent = message || '';
+    clienteFeedbackBox.style.display = message ? 'block' : 'none';
+    clienteFeedbackBox.style.color = palette[type] || '';
+  }
+
+  function setClienteEditMode(editing){
+    if (editing) clearClienteEditFeedback();
+    clienteFieldEls.forEach(el=>{
+      if (!el) return;
+      if (editing){
+        el.classList.add('editing');
+        el.removeAttribute('readonly');
+        if ('readOnly' in el) el.readOnly = false;
+        if (!('readOnly' in el) && 'disabled' in el) el.disabled = false;
+      }else{
+        el.classList.remove('editing');
+        el.setAttribute('readonly', 'readonly');
+        if ('readOnly' in el) el.readOnly = true;
+        if (!('readOnly' in el) && 'disabled' in el) el.disabled = true;
+      }
+    });
+    if (btnClienteEdit) btnClienteEdit.hidden = editing;
+    if (btnClienteCancel) btnClienteCancel.hidden = !editing;
+    if (btnClienteSave) btnClienteSave.hidden = !editing;
+  }
+
+  function fillClienteFields(cliente){
+    clienteFieldEls.forEach(el=>{
+      const key = el?.dataset?.clienteField;
+      if (!key) return;
+      if (!cliente){
+        el.value = '';
+        return;
+      }
+      if (key === 'pods'){
+        el.value = getClientePodsList(cliente).join('\n');
+      }else if (key === 'cabina'){
+        el.value = (cliente.cabina || '').toString();
+      }else{
+        el.value = (cliente[key] || '').toString();
+      }
+    });
+  }
+
+  function updateClientePodsList(cliente){
+    const ul = $('#ulPods');
+    if (!ul) return;
+    ul.innerHTML = '';
+    const podsList = getClientePodsList(cliente);
+    podsList.forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
+  }
+
+  btnClienteEdit?.addEventListener('click', ()=>{
+    if (!clienteEditingId) return;
+    setClienteEditMode(true);
+    const first = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'nome');
+    if (first){
+      setTimeout(()=>{
+        first.focus();
+        if (typeof first.select==='function') first.select();
+      }, 0);
+    }
+  });
+
+  btnClienteCancel?.addEventListener('click', ()=>{
+    if (!clienteEditingId){
+      setClienteEditMode(false);
+      clearClienteEditFeedback();
+      return;
+    }
+    const cliente = state.clienti.find(x=>x.id===clienteEditingId);
+    fillClienteFields(cliente);
+    setClienteEditMode(false);
+    clearClienteEditFeedback();
+  });
+
+  btnClienteSave?.addEventListener('click', ()=>{
+    if (!clienteEditingId) return;
+    const idx = state.clienti.findIndex(x=>x.id===clienteEditingId);
+    if (idx<0) return;
+    const target = state.clienti[idx];
+    const nomeEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'nome');
+    const emailEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'email');
+    const telEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'tel');
+    const cfpiEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'cfpi');
+    const cabinaEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'cabina');
+    const podsEl = clienteFieldEls.find(el=> el?.dataset?.clienteField === 'pods');
+    const nome = (nomeEl?.value || '').trim();
+    if (!nome){
+      showClienteEditFeedback('error', 'Il nome del cliente è obbligatorio.');
+      nomeEl?.focus();
+      return;
+    }
+    const email = (emailEl?.value || '').trim();
+    const tel = (telEl?.value || '').trim();
+    const cfpi = (cfpiEl?.value || '').trim();
+    const cabinaRaw = (cabinaEl?.value || '').trim();
+    const cabina = cabinaRaw ? cabinaRaw.toUpperCase() : '';
+    const podsRaw = podsEl?.value || '';
+    const podsInput = normalizePodSource(podsRaw);
+    const pods = collectPodStrings(podsInput);
+    target.nome = nome;
+    target.email = email;
+    target.tel = tel;
+    target.cfpi = cfpi;
+    target.cabina = cabina;
+    const existingPods = Array.isArray(target.pods) ? target.pods.slice() : normalizePodSource(target.pods);
+    target.pods = pods.map(p=>{
+      const found = existingPods.find(item=> normalizePodValue(extractPodValue(item)) === p);
+      return found ?? p;
+    });
+    if (Object.prototype.hasOwnProperty.call(target, 'pod')) delete target.pod;
+    store.set('clienti', state.clienti);
+    renderClienti();
+    fillClienteFields(target);
+    updateClientePodsList(target);
+    $('#dlgClienteTitle').textContent = target.nome || 'Cliente';
+    setClienteEditMode(false);
+    showClienteEditFeedback('success', 'Cliente aggiornato.');
+    clienteFeedbackTimer = setTimeout(()=> clearClienteEditFeedback(), 3000);
+  });
+
+  dlgCliente?.addEventListener('close', ()=>{
+    clienteEditingId = null;
+    setClienteEditMode(false);
+    clearClienteEditFeedback();
+  });
+
+  setClienteEditMode(false);
+
   $('#formCliente')?.addEventListener('submit', async (e)=>{
     e.preventDefault();
     const form = e.target;
@@ -332,6 +489,10 @@
   function openCliente(id){
     const c = state.clienti.find(x=>x.id===id);
     if (!c) return;
+    clienteEditingId = id;
+    fillClienteFields(c);
+    setClienteEditMode(false);
+    clearClienteEditFeedback();
     $('#dlgClienteTitle').textContent = c.nome;
     const arr = (state.consumi[id]||[]).slice().sort((a,b)=>a.mese.localeCompare(b.mese));
     const tb = $('#tblConsumi tbody'); tb.innerHTML='';
@@ -342,10 +503,7 @@
       tb.appendChild(tr);
     });
     addSort($('#tblConsumi'));
-    const ul = $('#ulPods');
-    const podsList = getClientePodsList(c);
-    ul.innerHTML = '';
-    podsList.forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
+    updateClientePodsList(c);
     const ctx = $('#chartCliente');
     if (ctx._chart) { ctx._chart.destroy(); }
     const labels = arr.map(r=>r.mese);

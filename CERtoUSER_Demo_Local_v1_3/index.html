@@ -126,6 +126,18 @@
       <dialog id="dlgCliente">
         <form method="dialog" class="dlg">
           <h3 id="dlgClienteTitle">Cliente</h3>
+          <div class="row"><label>Nome</label><input data-cliente-field="nome" required readonly/></div>
+          <div class="row"><label>Email</label><input data-cliente-field="email" type="email" readonly/></div>
+          <div class="row"><label>Telefono</label><input data-cliente-field="tel" readonly/></div>
+          <div class="row"><label>Codice Fiscale/P.IVA</label><input data-cliente-field="cfpi" readonly/></div>
+          <div class="row"><label>Cabina Primaria</label><input data-cliente-field="cabina" readonly/></div>
+          <div class="row"><label>POD (uno per riga)</label><textarea data-cliente-field="pods" rows="3" readonly></textarea></div>
+          <div class="btnrow" id="clienteEditActions">
+            <button type="button" id="btnClienteEdit">Modifica</button>
+            <button type="button" id="btnClienteCancel" class="secondary" hidden>Annulla</button>
+            <button type="button" id="btnClienteSave" hidden>Salva</button>
+          </div>
+          <div id="clienteEditFeedback" class="log" style="display:none" aria-live="polite"></div>
           <div class="tabs-mini">
             <button data-mini="consumi" class="active" type="button">Consumi</button>
             <button data-mini="pods" type="button">POD</button>
