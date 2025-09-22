@@ -6,6 +6,32 @@
     set(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
   };
 
+  const escapeHtml = (value='')=>{
+    const str = value==null ? '' : value.toString();
+    return str.replace(/[&<>"']/g, ch=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]||ch);
+  };
+  const formatBytes = (bytes)=>{
+    const num = Number(bytes)||0;
+    if (!Number.isFinite(num) || num<=0) return '0 B';
+    const units = ['B','KB','MB','GB','TB'];
+    let idx = 0; let val = num;
+    while (val>=1024 && idx<units.length-1){ val/=1024; idx++; }
+    const fixed = idx===0 ? Math.round(val).toString() : val.toFixed(1);
+    return `${fixed.replace(/\.0$/, '')} ${units[idx]}`;
+  };
+  const formatDateTime = (value)=>{
+    if (!value) return '';
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString('it-IT', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  };
+  const readFileAsDataURL = (file)=> new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onerror = ()=> reject(reader.error || new Error('file-read-error'));
+    reader.onload = ()=> resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+
   const TERMO_UNASSIGNED_ID = '__unassigned__';
   const TERMO_UNASSIGNED_LABEL = 'Non assegnato';
   function normalizeTermoState(raw){
@@ -43,6 +69,47 @@
     defaults: store.get('defaults', { incentivo: 0.132, pun: 0.098, rip: {prod:55, pros:50, cer:15}, theme:'classic', frac110:0.30 }),
     brand: store.get('brand', { logo:null }),
   };
+
+  let currentClienteId = null;
+
+  function normalizeClientAttachments(clienti){
+    let mutated = false;
+    clienti.forEach(cliente=>{
+      if (!cliente || typeof cliente !== 'object') return;
+      if (!Array.isArray(cliente.attachments)){
+        cliente.attachments = [];
+        mutated = true;
+        return;
+      }
+      const valid = [];
+      cliente.attachments.forEach(raw=>{
+        if (!raw || typeof raw !== 'object') { mutated = true; return; }
+        if (!raw.data || typeof raw.data !== 'string'){ mutated = true; return; }
+        const normalized = {
+          id: raw.id || (crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`),
+          name: (raw.name||'allegato').toString(),
+          type: (raw.type||'').toString(),
+          size: Number(raw.size)||0,
+          data: raw.data,
+          uploadedAt: raw.uploadedAt || new Date().toISOString()
+        };
+        if (raw.id !== normalized.id || raw.name !== normalized.name || raw.type !== normalized.type || Number(raw.size)||0 !== normalized.size || raw.uploadedAt !== normalized.uploadedAt){
+          mutated = true;
+        }
+        valid.push(normalized);
+      });
+      if (valid.length !== cliente.attachments.length){
+        mutated = true;
+      }
+      cliente.attachments = valid;
+    });
+    return mutated;
+  }
+  if (normalizeClientAttachments(state.clienti)){
+    store.set('clienti', state.clienti);
+  }
+
+  const findClienteById = (id)=> state.clienti.find(x=>x.id===id);
 
   const CABINA_DATA_URL = '/data/crm/pod_cabine.json';
   let podCabinaIndexPromise = null;
@@ -407,7 +474,8 @@
       tel: (fd.get('tel')||'').toString().trim(),
       cfpi: (fd.get('cfpi')||'').toString().trim(),
       cabina,
-      pods
+      pods,
+      attachments: []
     };
     state.clienti.push(cliente);
     store.set('clienti', state.clienti);
@@ -422,13 +490,24 @@
     state.clienti.forEach(c=>{
       const tr = document.createElement('tr');
       const podsList = getClientePodsList(c);
-      const podsStr = podsList.join('<br/>');
-      const cabina = (c.cabina||'').toString().trim();
-      tr.innerHTML = `<td>${c.nome}</td><td>${cabina}</td><td>${podsStr}</td>
+      const podsStr = podsList.map(p=>escapeHtml(p)).join('<br/>');
+      const cabina = escapeHtml((c.cabina||'').toString().trim());
+      const nome = escapeHtml(c.nome||'');
+      const attachments = Array.isArray(c.attachments) ? c.attachments : [];
+      const attachmentsCount = attachments.length;
+      const attachmentsLabel = attachmentsCount === 1 ? '1 allegato' : `${attachmentsCount} allegati`;
+      tr.innerHTML = `<td>${nome}</td><td>${cabina}</td><td>${podsStr}</td>
+        <td><span class="attachments-status" data-attachments-badge></span></td>
         <td>
           <button class="secondary" data-open="${c.id}">Apri cliente</button>
           <button class="secondary" data-remove="${c.id}">Elimina</button>
         </td>`;
+      const badge = tr.querySelector('[data-attachments-badge]');
+      if (badge){
+        badge.textContent = attachmentsLabel;
+        badge.classList.add(attachmentsCount>0 ? 'attachments-ok' : 'attachments-missing');
+        badge.title = attachmentsCount ? attachments.map(att=>(att?.name||'Allegato')).join('\n') : 'Nessun allegato caricato';
+      }
       tb.appendChild(tr);
     });
     tb.querySelectorAll('button[data-open]').forEach(btn=>{
@@ -451,6 +530,87 @@
     refreshSelects();
   }
   renderClienti();
+
+  $('#btnClienteAttachment')?.addEventListener('click', ()=>{
+    if (!currentClienteId){
+      alert('Apri un cliente prima di caricare un allegato.');
+      return;
+    }
+    $('#clienteAttachmentInput')?.click();
+  });
+
+  $('#clienteAttachmentInput')?.addEventListener('change', async (e)=>{
+    const input = e.target;
+    if (!currentClienteId){
+      input.value = '';
+      alert('Apri un cliente prima di caricare un allegato.');
+      return;
+    }
+    const cliente = findClienteById(currentClienteId);
+    if (!cliente){
+      input.value = '';
+      return;
+    }
+    const files = Array.from(input.files||[]);
+    if (!files.length) return;
+    if (!Array.isArray(cliente.attachments)) cliente.attachments = [];
+    let updated = false;
+    for (const file of files){
+      let dataUrl;
+      try{
+        dataUrl = await readFileAsDataURL(file);
+      }catch(err){
+        console.error('Errore lettura allegato', err);
+        alert(`Impossibile leggere il file "${file.name}".`);
+        continue;
+      }
+      const attachment = {
+        id: crypto.randomUUID(),
+        name: file.name || 'allegato',
+        type: file.type || '',
+        size: file.size || 0,
+        data: dataUrl,
+        uploadedAt: new Date().toISOString()
+      };
+      cliente.attachments.push(attachment);
+      try{
+        store.set('clienti', state.clienti);
+        updated = true;
+      }catch(err){
+        console.error('Errore salvataggio allegato', err);
+        cliente.attachments.pop();
+        alert('Impossibile salvare l\'allegato: spazio di archiviazione locale insufficiente.');
+        break;
+      }
+    }
+    input.value = '';
+    if (updated){
+      renderClienti();
+    }
+    renderClienteAttachments(cliente);
+  });
+
+  $('#ulAllegati')?.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-remove-attachment]');
+    if (!btn) return;
+    if (!currentClienteId) return;
+    const cliente = findClienteById(currentClienteId);
+    if (!cliente || !Array.isArray(cliente.attachments)) return;
+    const attId = btn.dataset.removeAttachment;
+    const idx = cliente.attachments.findIndex(att=>att.id===attId);
+    if (idx<0) return;
+    if (!confirm('Rimuovere l\'allegato selezionato?')) return;
+    cliente.attachments.splice(idx, 1);
+    store.set('clienti', state.clienti);
+    renderClienti();
+    renderClienteAttachments(cliente);
+  });
+
+  $('#dlgCliente')?.addEventListener('close', ()=>{
+    currentClienteId = null;
+    const input = $('#clienteAttachmentInput');
+    if (input) input.value = '';
+  });
 
   $('#btnImportXLS')?.addEventListener('click', async ()=>{
     const file = $('#xlsConsumi').files[0];
@@ -486,13 +646,59 @@
     $('#importLog').textContent = `Importati ${imported} record. Split automatico 33/33/34 applicato a ${fallbackSplit} righe.`;
   });
 
+  function renderClienteAttachments(cliente){
+    const list = $('#ulAllegati');
+    if (!list) return;
+    list.innerHTML = '';
+    const attachments = Array.isArray(cliente?.attachments) ? cliente.attachments.filter(att=>att && att.data) : [];
+    if (!attachments.length){
+      const empty = document.createElement('li');
+      empty.className = 'attachments-empty';
+      empty.textContent = 'Nessun allegato caricato.';
+      list.appendChild(empty);
+      return;
+    }
+    attachments.forEach(att=>{
+      const li = document.createElement('li');
+      li.dataset.attachmentId = att.id;
+      const info = document.createElement('div');
+      info.className = 'attachment-info';
+      const title = document.createElement('div');
+      title.className = 'attachment-name';
+      title.textContent = att.name || 'Allegato';
+      info.appendChild(title);
+      const meta = document.createElement('div');
+      meta.className = 'attachment-meta';
+      const metaParts = [];
+      metaParts.push(formatBytes(att.size));
+      if (att.type) metaParts.push(att.type);
+      const dateText = formatDateTime(att.uploadedAt);
+      if (dateText) metaParts.push(dateText);
+      meta.textContent = metaParts.filter(Boolean).join(' • ');
+      info.appendChild(meta);
+      const actions = document.createElement('div');
+      actions.className = 'btnrow';
+      const download = document.createElement('a');
+      download.className = 'secondary';
+      download.href = att.data;
+      download.download = att.name || 'allegato';
+      download.textContent = 'Scarica';
+      actions.appendChild(download);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary';
+      remove.dataset.removeAttachment = att.id;
+      remove.textContent = 'Rimuovi';
+      actions.appendChild(remove);
+      li.appendChild(info);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
   function openCliente(id){
-    const c = state.clienti.find(x=>x.id===id);
+    const c = findClienteById(id);
     if (!c) return;
-    clienteEditingId = id;
-    fillClienteFields(c);
-    setClienteEditMode(false);
-    clearClienteEditFeedback();
     $('#dlgClienteTitle').textContent = c.nome;
     const arr = (state.consumi[id]||[]).slice().sort((a,b)=>a.mese.localeCompare(b.mese));
     const tb = $('#tblConsumi tbody'); tb.innerHTML='';
@@ -509,6 +715,7 @@
     const labels = arr.map(r=>r.mese);
     const totals = arr.map(r=>r.F1+r.F2+r.F3);
     ctx._chart = new Chart(ctx, { type:'line', data:{ labels, datasets:[{ label:'kWh', data: totals }] }, options:{ responsive:true, plugins:{ legend:{ display:true } } } });
+    renderClienteAttachments(c);
     $('#dlgCliente').showModal();
   }
   $all('.tabs-mini button').forEach(b=>{

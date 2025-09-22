@@ -119,7 +119,7 @@
         </div>
         <div class="card">
           <h3>Rubrica</h3>
-          <table id="tblClienti"><thead><tr><th>Cliente</th><th>Cabina</th><th>POD</th><th>Azioni</th></tr></thead><tbody></tbody></table>
+          <table id="tblClienti"><thead><tr><th>Cliente</th><th>Cabina</th><th>POD</th><th>Allegati</th><th>Azioni</th></tr></thead><tbody></tbody></table>
         </div>
       </div>
 
@@ -142,6 +142,7 @@
             <button data-mini="consumi" class="active" type="button">Consumi</button>
             <button data-mini="pods" type="button">POD</button>
             <button data-mini="grafici" type="button">Grafici</button>
+            <button data-mini="allegati" type="button">Allegati</button>
           </div>
           <div data-mini-panel="consumi" class="mini active">
             <table id="tblConsumi"><thead><tr><th>Mese</th><th>F1</th><th>F2</th><th>F3</th><th>Totale</th></tr></thead><tbody></tbody></table>
@@ -151,6 +152,14 @@
           </div>
           <div data-mini-panel="grafici" class="mini">
             <canvas id="chartCliente" height="200"></canvas>
+          </div>
+          <div data-mini-panel="allegati" class="mini">
+            <div class="attachments-upload">
+              <button type="button" id="btnClienteAttachment">Carica allegato</button>
+              <small>I file vengono salvati nel browser (PDF, immagini, DOC, ecc.).</small>
+              <input type="file" id="clienteAttachmentInput" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" multiple style="display:none" />
+            </div>
+            <ul id="ulAllegati" class="attachments-list" aria-live="polite"></ul>
           </div>
           <menu>
             <button value="close">Chiudi</button>
