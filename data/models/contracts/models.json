@@ -93,11 +93,11 @@
                                                                           "source":  "contratti.sconto_in_fattura",
                                                                           "default":  "No"
                                                                       },
-                                       "RIPARTI.max_produttore":  {
+                                       "PRODUTTORE_MAX55":  {
                                                                       "source":  "settings.politiche.max_produttore",
                                                                       "default":  55
                                                                   },
-                                       "RIPARTI.max_prosumer":  {
+                                       "PROSUMER_MAX50":  {
                                                                     "source":  "settings.politiche.max_prosumer",
                                                                     "default":  50
                                                                 }

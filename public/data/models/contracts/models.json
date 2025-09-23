@@ -13,8 +13,8 @@
       "mapping": {
         "CER_DENOMINAZIONE": {"path": "cer.denominazione", "default": "CER [Denominazione]"},
         "QS_15_FLAG": {"path": "policy.qs_15", "default": "QS 15%"},
-        "PROD_MAX55": {"path": "policy.producer_max", "default": "Produttori ≤55%"},
-        "PROSUMER_MAX50": {"path": "policy.prosumer_max", "default": "Prosumer ≤50%"}
+        "PRODUTTORE_MAX55": {"path": "policy.producer_max", "default": "55"},
+        "PROSUMER_MAX50": {"path": "policy.prosumer_max", "default": "50"}
       }
     }
   ]
