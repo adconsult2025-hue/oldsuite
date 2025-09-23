@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint:encoding": "node scripts/check-defaults-encoding.js",
+    "test": "npm run lint:encoding"
   },
   "keywords": [],
   "author": "",
