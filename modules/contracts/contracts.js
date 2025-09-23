@@ -112,11 +112,11 @@ function renderPlaceholders(){
     row.innerHTML = `<label>${k}</label><input value="${placeholders[k]??""}" data-k="${k}">`;
     cont.appendChild(row);
   });
-  cont.addEventListener("input", e => {
+  cont.oninput = e => {
     if (e.target.matches("input[data-k]")) {
       placeholders[e.target.dataset.k] = e.target.value;
     }
-  }, { once:true });
+  };
 }
 
 function loadTemplates(){
