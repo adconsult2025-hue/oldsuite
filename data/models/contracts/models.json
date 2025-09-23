@@ -1,4 +1,4 @@
-﻿{
+{
     "updated_at":  "2025-09-20",
     "models":  [
                    {
@@ -20,11 +20,11 @@
                        "mapping":  {
                                        "FORNITORE.sede":  {
                                                               "source":  "settings.fornitore.sede",
-                                                              "default":  "Via [â—], [CAP] [CittÃ ] ([PR])"
+                                                              "default":  "Via […], [CAP] [Città] ([PR])"
                                                           },
                                        "FORNITORE.piva":  {
                                                               "source":  "settings.fornitore.piva",
-                                                              "default":  "IT[â—]"
+                                                              "default":  "IT[…]"
                                                           },
                                        "FORNITORE.pec":  {
                                                              "source":  "settings.fornitore.pec",
@@ -32,7 +32,7 @@
                                                          },
                                        "FORNITORE.legale_rappresentante":  {
                                                                                "source":  "settings.fornitore.legale_rappresentante",
-                                                                               "default":  "Ing. [â—]"
+                                                                               "default":  "Ing. […]"
                                                                            },
                                        "CER.ragione_sociale":  {
                                                                    "source":  "cer.ragione_sociale"
@@ -54,7 +54,7 @@
                                                                },
                                        "CER.legale_rappresentante":  {
                                                                          "source":  "cer.legale_rappresentante",
-                                                                         "default":  "[â—]"
+                                                                         "default":  "[…]"
                                                                      },
                                        "CER.referente.nome":  {
                                                                   "source":  "cer.referente.nome"
